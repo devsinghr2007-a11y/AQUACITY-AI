@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 from langgraph.graph import END, START, StateGraph
 
 from ai_agents.nodes import (
+    alert_agent,
     data_verification_agent,
-    optimization_agent,
     prediction_agent,
+    route_optimization_agent,
     supervisor_agent,
     waste_monitoring_agent,
     water_monitoring_agent,
@@ -14,7 +15,9 @@ from ai_agents.nodes import (
 from ai_agents.state import AquaCityGraphState
 from database.models import (
     AgentExecution,
+    Alert,
     ApprovalRequest,
+    CitizenComplaint,
     Prediction,
     TelemetryRecord,
     WasteBin,
@@ -28,15 +31,17 @@ def _build_graph():
     builder.add_node("waste_monitoring", waste_monitoring_agent)
     builder.add_node("data_verification", data_verification_agent)
     builder.add_node("prediction", prediction_agent)
-    builder.add_node("optimization", optimization_agent)
+    builder.add_node("route_optimization", route_optimization_agent)
+    builder.add_node("alert_agent", alert_agent)
     builder.add_node("supervisor", supervisor_agent)
 
     builder.add_edge(START, "water_monitoring")
     builder.add_edge("water_monitoring", "waste_monitoring")
     builder.add_edge("waste_monitoring", "data_verification")
     builder.add_edge("data_verification", "prediction")
-    builder.add_edge("prediction", "optimization")
-    builder.add_edge("optimization", "supervisor")
+    builder.add_edge("prediction", "route_optimization")
+    builder.add_edge("route_optimization", "alert_agent")
+    builder.add_edge("alert_agent", "supervisor")
     builder.add_edge("supervisor", END)
     return builder.compile()
 
@@ -45,10 +50,11 @@ AQUACITY_GRAPH = _build_graph()
 
 
 def run_aquacity_agents(db: Session, trigger: str = "manual_command") -> dict:
-    """Execute the 6-agent LangGraph workflow against live PostgreSQL/SQLite state."""
+    """Execute the 7-agent LangGraph workflow against live PostgreSQL/SQLite state."""
     run_id = f"RUN-{uuid.uuid4().hex[:8].upper()}"
     tanks = db.query(WaterTank).all()
     bins = db.query(WasteBin).all()
+    complaints = db.query(CitizenComplaint).order_by(CitizenComplaint.created_at.desc()).limit(20).all()
 
     tanks_snapshot = [
         {
@@ -84,10 +90,23 @@ def run_aquacity_agents(db: Session, trigger: str = "manual_command") -> dict:
             "accumulation_rate_kg_hr": b.accumulation_rate_kg_hr,
             "is_overflowing": b.is_overflowing,
             "collection_status": b.collection_status,
+            "waste_type": b.waste_type,
             "data_source": b.data_source,
             "last_telemetry_at": b.last_telemetry_at.isoformat() if b.last_telemetry_at else None,
         }
         for b in bins
+    ]
+
+    complaints_snapshot = [
+        {
+            "id": c.id,
+            "tracking_code": c.tracking_code,
+            "category": c.category,
+            "zone": c.zone,
+            "priority": c.priority,
+            "status": c.status,
+        }
+        for c in complaints
     ]
 
     telemetry_counts: dict[str, int] = {}
@@ -109,6 +128,7 @@ def run_aquacity_agents(db: Session, trigger: str = "manual_command") -> dict:
         "trigger": trigger,
         "tanks_snapshot": tanks_snapshot,
         "bins_snapshot": bins_snapshot,
+        "complaints_snapshot": complaints_snapshot,
         "telemetry_counts": telemetry_counts,
         "telemetry_series": telemetry_series,
         "water_report": {},
@@ -116,17 +136,38 @@ def run_aquacity_agents(db: Session, trigger: str = "manual_command") -> dict:
         "verification_report": {},
         "predictions_output": [],
         "optimization_plan": {},
+        "alert_report": {},
         "supervisor_decision": {},
         "messages": [],
     }
 
     final_state = AQUACITY_GRAPH.invoke(initial_state)
 
-    # Persist latest predictions (keep database clean & current)
     for pred in final_state["predictions_output"]:
         db.add(Prediction(**pred))
 
-    # Persist pending approval requests (avoid duplicate PENDING for same entity+action)
+    # Persist AlertAgent alerts without duplicating active alerts for the same entity
+    for a in final_state["alert_report"].get("alerts", []):
+        existing_alert = (
+            db.query(Alert)
+            .filter(Alert.entity_id == a["entity_id"], Alert.category == a["category"], Alert.status == "ACTIVE")
+            .first()
+        )
+        if not existing_alert:
+            db.add(
+                Alert(
+                    title=a["title"],
+                    description=a["description"],
+                    severity=a["severity"],
+                    category=a["category"],
+                    entity_id=a["entity_id"],
+                    data_source="VIRTUAL_IOT_SIMULATOR",
+                    status="ACTIVE",
+                    requires_approval=(a["category"] == "WATER"),
+                    approval_status="PENDING" if a["category"] == "WATER" else "NOT_REQUIRED",
+                )
+            )
+
     created_approvals = []
     for req in final_state["supervisor_decision"]["approval_requests"]:
         existing = (

@@ -144,6 +144,8 @@ CREATE TABLE IF NOT EXISTS citizen_complaints (
     location_text VARCHAR(200) NOT NULL,
     zone VARCHAR(64) NOT NULL,
     description TEXT NOT NULL,
+    priority VARCHAR(24) NOT NULL DEFAULT 'MEDIUM',
+    ai_recommendation TEXT,
     photo_url VARCHAR(255),
     status VARCHAR(32) NOT NULL DEFAULT 'SUBMITTED',
     data_source VARCHAR(64) NOT NULL DEFAULT 'CITIZEN_REPORT_UNVERIFIED',

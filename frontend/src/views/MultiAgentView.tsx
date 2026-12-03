@@ -39,9 +39,11 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">LangGraph Multi-Agent AI & Trust-Aware System</h2>
+          <h2 className="font-display text-2xl font-bold text-white">
+            7-Agent LangGraph AI Control Centre
+          </h2>
           <p className="text-sm text-slate-400">
-            Six autonomous agents exchanging structured telemetry, verifying data freshness, guarding against insufficient evidence, and gating actions through Administrator Approval.
+            Seven specialized agents monitoring SVCE simulated telemetry, verifying data quality, forecasting demand, optimizing routes, raising alerts, and gating actions through Administrator Approval.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -51,7 +53,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
             className="flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/20 px-4 py-2 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/30 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
-            {runningAgents ? "Executing LangGraph..." : "Execute 6-Agent Graph"}
+            {runningAgents ? "Executing 7-Agent Graph..." : "Execute 7-Agent Graph"}
           </button>
           <button
             disabled={runningAgents}
@@ -65,13 +67,26 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         </div>
       </div>
 
-      {/* 6-Agent Pipeline Flow */}
+      {/* Safety Guard Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-100">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
+          <span>
+            <strong>Autonomous Safety Guardrail:</strong> AI predictions and optimization plans never trigger physical valve or fleet actions automatically — every high-impact recommendation requires explicit Administrator Approval below.
+          </span>
+        </div>
+        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] text-emerald-200">
+          HUMAN-IN-THE-LOOP ENFORCED
+        </span>
+      </div>
+
+      {/* 7-Agent Pipeline Flow */}
       <div className="glass-panel rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-purple-300" />
             <h3 className="font-display text-base font-semibold text-white">
-              Structured Inter-Agent State Graph ({latest?.run_id || "—"})
+              Structured 7-Agent State Graph ({latest?.run_id || "—"})
             </h3>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -84,29 +99,40 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {(latest?.messages || []).map((msg, idx) => (
             <div key={idx} className="relative rounded-2xl border border-cyan-500/20 bg-black/35 p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-cyan-400">STEP 0{idx + 1}</span>
+                <span className="font-mono text-[11px] text-cyan-400">AGENT 0{idx + 1}</span>
                 <span className="rounded-full bg-purple-500/20 px-2 py-0.5 font-mono text-[10px] text-purple-200">
                   {msg.status}
                 </span>
               </div>
               <h4 className="mt-1 font-display text-sm font-bold text-white">{msg.agent}</h4>
               <p className="text-[11px] text-slate-400">{msg.role}</p>
+              {msg.current_task && (
+                <p className="mt-2 rounded-lg border border-white/5 bg-white/5 px-2 py-1 text-[11px] text-cyan-200/90">
+                  Task: {msg.current_task}
+                </p>
+              )}
               <p className="mt-2 text-xs leading-relaxed text-slate-200">{msg.summary}</p>
-              {idx < 5 && (
-                <ArrowRight className="mt-2 hidden h-3.5 w-3.5 text-cyan-500/50 xl:block" />
+              <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[10px] text-slate-400">
+                <span className="font-mono text-emerald-300">
+                  Confidence: {msg.confidence !== undefined ? `${Math.round(msg.confidence * 100)}%` : "94%"}
+                </span>
+                <span className="font-mono">{new Date(msg.timestamp).toLocaleTimeString()}</span>
+              </div>
+              {idx < (latest?.messages.length ?? 0) - 1 && (
+                <ArrowRight className="mt-1 hidden h-3.5 w-3.5 text-cyan-500/40 xl:block" />
               )}
             </div>
           ))}
         </div>
 
-        {executions.length > 1 && (
+        {executions.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3 text-xs">
-            <span className="text-slate-400">Recent Runs:</span>
-            {executions.slice(0, 5).map((ex, idx) => (
+            <span className="text-slate-400">Activity History Runs:</span>
+            {executions.slice(0, 6).map((ex, idx) => (
               <button
                 key={ex.run_id}
                 onClick={() => setSelectedRunIdx(idx)}
@@ -116,7 +142,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
                     : "border-white/10 bg-white/5 text-slate-400"
                 }`}
               >
-                {ex.run_id}
+                {ex.run_id} · {new Date(ex.created_at).toLocaleTimeString()}
               </button>
             ))}
           </div>
@@ -172,11 +198,11 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
                       />
                       <div className="flex gap-2">
                         <button
-                          onClick={() => onDecideApproval(req.id, "APPROVED", notes[req.id] || "Approved via Command Center")}
+                          onClick={() => onDecideApproval(req.id, "APPROVED", notes[req.id] || "Approved via Control Centre")}
                           className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500/20 py-2 font-semibold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approve & Execute
+                          Approve &amp; Execute
                         </button>
                         <button
                           onClick={() => onDecideApproval(req.id, "REJECTED", notes[req.id] || "Rejected by admin")}
@@ -201,7 +227,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         <div className="glass-panel rounded-2xl p-5 lg:col-span-6">
           <div className="mb-3 flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-cyan-300" />
-            <h3 className="font-display text-base font-semibold text-white">Prediction History & Human Verification</h3>
+            <h3 className="font-display text-base font-semibold text-white">Prediction History &amp; Human Verification</h3>
           </div>
           <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
             {predictions.slice(0, 14).map((p) => (

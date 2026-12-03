@@ -27,14 +27,15 @@ def test_full_backend_flows():
         assert r_col.status_code == 200
         assert r_col.json()["bin"]["fill_percentage"] == 0.0
 
-        # 4. Multi-Agent LangGraph Execution + Insufficient Evidence Guard
+        # 4. Multi-Agent LangGraph Execution (7 agents) + Insufficient Evidence Guard
         r_ag = client.post(
             "/api/agents/run",
             json={"trigger": "pytest_run", "simulate_insufficient_evidence_for": "TANK-03"},
         )
         assert r_ag.status_code == 200
         ag_data = r_ag.json()
-        assert len(ag_data["messages"]) == 6
+        assert len(ag_data["messages"]) == 7
+        assert any(m["agent"] == "AlertAgent" for m in ag_data["messages"])
         tank3_preds = [p for p in ag_data["predictions"] if p["entity_id"] == "TANK-03"]
         assert tank3_preds and tank3_preds[0]["evidence_status"] == "INSUFFICIENT_EVIDENCE"
         assert tank3_preds[0]["predicted_value"] is None
@@ -42,26 +43,29 @@ def test_full_backend_flows():
         # Restore sample seed after clearing TANK-03 telemetry
         assert client.post("/api/system/seed/reset").status_code == 200
 
-        # 5. Chatbot grounded in live DB
-        r_chat = client.post("/api/chat", json={"question": "Which water tank is critical?"})
+        # 5. AQUA ASSIST Chatbot grounded in live DB
+        r_chat = client.post("/api/chat", json={"question": "Which tank has a leakage warning?"})
         assert r_chat.status_code == 200
         assert "VIRTUAL_IOT_SIMULATOR" in r_chat.json()["answer"]
 
-        # 6. Citizen Portal submission & tracking + admin verification
+        # 6. Citizen Portal submission (with priority + AI triage) & admin verification
         r_comp = client.post(
             "/api/complaints",
             data={
-                "citizen_name": "Test Citizen",
-                "contact_info": "test@aquacity.local",
+                "citizen_name": "Test Student",
+                "contact_info": "test@svce.local",
                 "category": "WATER_LEAKAGE",
-                "location_text": "Sector 5 Main",
-                "zone": "Central Tech District",
-                "description": "Pipe seepage near hydrant",
+                "priority": "HIGH",
+                "location_text": "Courtyard Amphitheatre Valve Box",
+                "zone": "Amphitheatre & Central Courtyard",
+                "description": "Pipe seepage near underground sump",
             },
         )
         assert r_comp.status_code == 200
         comp = r_comp.json()
         assert comp["data_source"] == "CITIZEN_REPORT_UNVERIFIED"
+        assert comp["priority"] == "HIGH"
+        assert comp["ai_recommendation"]
         r_ver = client.post(
             f"/api/complaints/{comp['id']}/verify",
             json={"status": "VERIFIED", "verified_by": "QA Admin", "admin_notes": "Confirmed"},

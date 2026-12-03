@@ -63,6 +63,16 @@ def get_db() -> Generator[Session, None, None]:
 def init_db() -> None:
     import database.models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    # Lightweight additive column migration for existing SQLite / PostgreSQL stores
+    with engine.begin() as conn:
+        for ddl in (
+            "ALTER TABLE citizen_complaints ADD COLUMN priority VARCHAR(24) DEFAULT 'MEDIUM'",
+            "ALTER TABLE citizen_complaints ADD COLUMN ai_recommendation TEXT",
+        ):
+            try:
+                conn.execute(text(ddl))
+            except Exception:
+                pass
 
 
 def db_status() -> dict:

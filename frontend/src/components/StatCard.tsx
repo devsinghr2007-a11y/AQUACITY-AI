@@ -4,7 +4,7 @@ interface StatCardProps {
   title: string;
   value: string;
   subtitle: string;
-  accent: "cyan" | "blue" | "emerald" | "purple" | "rose";
+  accent: "cyan" | "blue" | "emerald" | "purple" | "rose" | "amber";
   icon: React.ReactNode;
   badge?: string;
   onClick?: () => void;
@@ -16,6 +16,7 @@ const ACCENT_MAP: Record<StatCardProps["accent"], string> = {
   emerald: "from-emerald-500/20 to-emerald-500/5 border-emerald-400/25 text-emerald-300",
   purple: "from-purple-500/20 to-purple-500/5 border-purple-400/25 text-purple-300",
   rose: "from-rose-500/25 to-rose-500/5 border-rose-400/35 text-rose-300",
+  amber: "from-amber-500/25 to-amber-500/5 border-amber-400/35 text-amber-300",
 };
 
 export const StatCard: React.FC<StatCardProps> = ({

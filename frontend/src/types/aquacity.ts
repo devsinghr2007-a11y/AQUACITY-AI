@@ -57,6 +57,7 @@ export interface WasteBin {
   is_overflowing: boolean;
   collection_status: string;
   waste_type: string;
+  suggested_priority?: string;
   data_source: string;
   last_collected_at: string;
   last_telemetry_at: string;
@@ -112,8 +113,10 @@ export interface PredictionItem {
 export interface AgentMessage {
   agent: string;
   role: string;
+  current_task?: string;
   timestamp: string;
   status: string;
+  confidence?: number;
   summary: string;
   payload: Record<string, any>;
 }
@@ -173,10 +176,18 @@ export interface CitizenComplaint {
   tracking_code: string;
   citizen_name: string;
   contact_info: string;
-  category: "WATER_SHORTAGE" | "WATER_LEAKAGE" | "OVERFLOWING_BIN";
+  category:
+    | "WATER_SHORTAGE"
+    | "WATER_LEAKAGE"
+    | "WATER_WASTAGE"
+    | "OVERFLOWING_BIN"
+    | "UNCOLLECTED_WASTE"
+    | "SANITATION_OTHER";
   location_text: string;
   zone: string;
   description: string;
+  priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  ai_recommendation?: string | null;
   photo_url: string | null;
   status: string;
   data_source: string;
@@ -204,8 +215,12 @@ export interface SystemHealth {
   summary: {
     total_water_capacity_liters: number;
     current_water_availability_liters: number;
+    total_consumption_lpm?: number;
+    estimated_leakage_lpm?: number;
     monitored_tanks: number;
     total_waste_points: number;
+    overflowing_bins?: number;
+    campus_sustainability_score?: number;
     critical_alerts: number;
     warning_alerts: number;
     pending_approvals: number;

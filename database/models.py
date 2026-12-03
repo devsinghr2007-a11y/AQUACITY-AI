@@ -55,6 +55,16 @@ class WasteBin(Base):
     last_collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     last_telemetry_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    @property
+    def suggested_priority(self) -> str:
+        if self.is_overflowing or self.fill_percentage >= 90.0:
+            return "P1 - URGENT"
+        if self.fill_percentage >= 75.0:
+            return "P2 - HIGH"
+        if self.fill_percentage >= 50.0:
+            return "P3 - MEDIUM"
+        return "P4 - LOW"
+
 
 class WasteCollectionLog(Base):
     __tablename__ = "waste_collection_logs"
@@ -169,6 +179,8 @@ class CitizenComplaint(Base):
     location_text: Mapped[str] = mapped_column(String(200), nullable=False)
     zone: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[str] = mapped_column(String(24), default="MEDIUM")
+    ai_recommendation: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="SUBMITTED")
     data_source: Mapped[str] = mapped_column(String(64), default="CITIZEN_REPORT_UNVERIFIED")

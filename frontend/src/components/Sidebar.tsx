@@ -28,12 +28,12 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   tag?: string;
 }> = [
-  { key: "dashboard", label: "Command Center", icon: LayoutDashboard },
-  { key: "digital-twin", label: "3D Smart City", icon: Box, tag: "3D" },
+  { key: "dashboard", label: "SVCE Control Centre", icon: LayoutDashboard },
+  { key: "digital-twin", label: "3D SVCE Twin", icon: Box, tag: "3D" },
   { key: "tank-simulator", label: "Water Tank Sim", icon: Droplets, tag: "IoT" },
   { key: "waste-management", label: "Smart Waste 3D", icon: Recycle, tag: "3D" },
-  { key: "multi-agent", label: "Multi-Agent AI", icon: Bot, tag: "6x" },
-  { key: "chatbot", label: "AquaCity Copilot", icon: MessageSquareText },
+  { key: "multi-agent", label: "Multi-Agent AI", icon: Bot, tag: "7x" },
+  { key: "chatbot", label: "AQUA ASSIST", icon: MessageSquareText, tag: "3D" },
   { key: "citizen-portal", label: "Citizen Portal", icon: Users },
   { key: "alerts", label: "Alert Center", icon: Bell },
   { key: "analytics", label: "Analytics", icon: BarChart3 },
@@ -118,7 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
           <span className="flex items-center gap-1.5">
             <Activity className="h-3.5 w-3.5 text-cyan-400" />
-            LangGraph 6-Agent
+            LangGraph 7-Agent
           </span>
           <span className="font-mono text-emerald-400">READY</span>
         </div>

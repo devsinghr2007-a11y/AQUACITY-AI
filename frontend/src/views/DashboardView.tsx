@@ -6,9 +6,11 @@ import {
   Box,
   Droplets,
   Gauge,
+  Leaf,
   Recycle,
   ShieldCheck,
   Sparkles,
+  Waves,
 } from "lucide-react";
 import {
   Area,
@@ -23,11 +25,13 @@ import {
 } from "recharts";
 import { StatCard } from "../components/StatCard";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
+import { SVCECampusCanvas } from "../components/SVCECampusCanvas";
 import type {
   AgentExecution,
   AnalyticsOverview,
   PredictionItem,
   SystemHealth,
+  TankSimAction,
   ViewKey,
   WasteBin,
   WaterTank,
@@ -43,6 +47,10 @@ interface DashboardViewProps {
   onNavigate: (view: ViewKey) => void;
   onRunAgents: () => Promise<void>;
   runningAgents: boolean;
+  onCollectBin: (binId: string) => Promise<void>;
+  onSelectTankForSim: (tankId: string) => void;
+  onSimulateTank?: (tankId: string, action: TankSimAction) => Promise<void>;
+  busyAction?: string | null;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -55,31 +63,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onRunAgents,
   runningAgents,
+  onCollectBin,
+  onSelectTankForSim,
+  onSimulateTank,
+  busyAction,
 }) => {
   const totalCap = health?.summary.total_water_capacity_liters ?? tanks.reduce((a, b) => a + b.capacity_liters, 0);
   const totalAvail =
     health?.summary.current_water_availability_liters ?? tanks.reduce((a, b) => a + b.current_volume_liters, 0);
   const reservePct = totalCap > 0 ? ((totalAvail / totalCap) * 100).toFixed(1) : "0.0";
+  const totalConsLpm =
+    health?.summary.total_consumption_lpm ?? tanks.reduce((a, b) => a + b.consumption_rate_lpm, 0);
+  const estLeakLpm =
+    health?.summary.estimated_leakage_lpm ?? tanks.reduce((a, b) => a + (b.is_leaking ? b.leakage_rate_lpm : 0), 0);
   const avgWasteFill =
     bins.length > 0 ? (bins.reduce((a, b) => a + b.fill_percentage, 0) / bins.length).toFixed(1) : "0.0";
+  const overflowingBins =
+    health?.summary.overflowing_bins ?? bins.filter((b) => b.is_overflowing || b.fill_percentage >= 95).length;
+  const sustainabilityScore = health?.summary.campus_sustainability_score ?? 82.5;
 
   return (
     <div className="space-y-5">
-      {/* Hero Banner */}
-      <div className="glass-panel relative overflow-hidden rounded-2xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* SVCE Bengaluru 3D Campus Hero (Main Visual Attraction) */}
+      <div className="glass-panel relative overflow-hidden rounded-2xl p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
-              <span className="rounded-full border border-purple-400/35 bg-purple-500/15 px-2.5 py-0.5 font-mono text-[11px] text-purple-200">
-                TRUST-AWARE AI ACTIVE
+              <span className="rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] text-sky-200">
+                SVCE BENGALURU · VIDYANAGAR CAMPUS TWIN
+              </span>
+              <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] text-emerald-200">
+                SUSTAINABILITY {sustainabilityScore}/100
               </span>
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-white md:text-3xl">
-              AquaCity Command Center
+              SVCE AI Campus Control Centre
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-300">
-              Real-time virtual IoT telemetry, Three.js digital twin monitoring, and LangGraph multi-agent orchestration for urban water & waste resilience.
+            <p className="mt-1 max-w-3xl text-sm text-slate-300">
+              Interactive 3D digital twin of Sri Venkateshwara College of Engineering, Bengaluru — inspect buildings, simulate overhead &amp; underground water tanks, track waste collection routes, and coordinate 7 Trust-Aware AI agents.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -88,7 +110,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/20 px-4 py-2.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/30"
             >
               <Box className="h-4 w-4" />
-              Launch 3D City Twin
+              Fullscreen 3D Twin
             </button>
             <button
               disabled={runningAgents}
@@ -96,54 +118,92 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex items-center gap-2 rounded-xl border border-purple-400/40 bg-purple-500/20 px-4 py-2.5 text-xs font-semibold text-purple-100 transition hover:bg-purple-500/30 disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {runningAgents ? "Running 6 Agents..." : "Run AI Agents Now"}
+              {runningAgents ? "Running 7 Agents..." : "Run 7 AI Agents Now"}
             </button>
           </div>
         </div>
+
+        <SVCECampusCanvas
+          tanks={tanks}
+          bins={bins}
+          height={460}
+          onNavigate={onNavigate}
+          onCollectBin={onCollectBin}
+          onSelectTankForSim={onSelectTankForSim}
+          onSimulateTank={onSimulateTank}
+          busyAction={busyAction}
+        />
       </div>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {/* Campus Control Centre KPI Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Total Water Capacity"
+          title="Total Campus Water Capacity"
           value={`${(totalCap / 1000).toFixed(1)}k L`}
-          subtitle={`${health?.summary.monitored_tanks ?? tanks.length} monitored smart tanks`}
+          subtitle={`${health?.summary.monitored_tanks ?? tanks.length} overhead & underground tanks`}
           accent="blue"
           badge="SIMULATED"
           icon={<Droplets className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />
         <StatCard
-          title="Current Availability"
+          title="Simulated Water Availability"
           value={`${(totalAvail / 1000).toFixed(1)}k L`}
-          subtitle={`${reservePct}% combined reserve`}
+          subtitle={`${reservePct}% combined campus reserve`}
           accent="cyan"
           badge="LIVE IoT"
           icon={<Gauge className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />
         <StatCard
-          title="Waste Collection Points"
+          title="Water Consumption & Leakage"
+          value={`${totalConsLpm.toFixed(0)} L/m`}
+          subtitle={`Est. leakage: ${estLeakLpm.toFixed(1)} L/min`}
+          accent={estLeakLpm > 0 ? "amber" : "cyan"}
+          badge="SIMULATED"
+          icon={<Waves className="h-5 w-5" />}
+          onClick={() => onNavigate("tank-simulator")}
+        />
+        <StatCard
+          title="Campus Sustainability Score"
+          value={`${sustainabilityScore} / 100`}
+          subtitle={`Trust quality: ${Math.round((health?.summary.last_data_quality_score ?? 0.94) * 100)}%`}
+          accent="emerald"
+          badge="AI INDEX"
+          icon={<Leaf className="h-5 w-5" />}
+          onClick={() => onNavigate("analytics")}
+        />
+        <StatCard
+          title="Total Campus Waste Bins"
           value={`${health?.summary.total_waste_points ?? bins.length} Bins`}
-          subtitle={`${avgWasteFill}% average bin fill`}
+          subtitle={`General · Dry · Wet · Recyclable (${avgWasteFill}% avg)`}
           accent="emerald"
           badge="SIMULATED"
           icon={<Recycle className="h-5 w-5" />}
           onClick={() => onNavigate("waste-management")}
         />
         <StatCard
-          title="Critical Alerts"
-          value={`${health?.summary.critical_alerts ?? 0}`}
-          subtitle={`${health?.summary.warning_alerts ?? 0} active warnings`}
-          accent={(health?.summary.critical_alerts ?? 0) > 0 ? "rose" : "emerald"}
+          title="Waste Collection & Overflows"
+          value={`${overflowingBins} Overflow`}
+          subtitle={`${bins.filter((b) => b.collection_status === "SCHEDULED").length} scheduled for EV pickup`}
+          accent={overflowingBins > 0 ? "rose" : "emerald"}
           badge="ALERTING"
+          icon={<AlertTriangle className="h-5 w-5" />}
+          onClick={() => onNavigate("waste-management")}
+        />
+        <StatCard
+          title="Active Campus Alerts"
+          value={`${(health?.summary.critical_alerts ?? 0) + (health?.summary.warning_alerts ?? 0)}`}
+          subtitle={`${health?.summary.critical_alerts ?? 0} critical · ${health?.summary.warning_alerts ?? 0} warnings`}
+          accent={(health?.summary.critical_alerts ?? 0) > 0 ? "rose" : "amber"}
+          badge="ALERTS"
           icon={<AlertTriangle className="h-5 w-5" />}
           onClick={() => onNavigate("alerts")}
         />
         <StatCard
-          title="System Health & Trust"
-          value={`${Math.round((health?.summary.last_data_quality_score ?? 0.94) * 100)}%`}
-          subtitle={`${health?.summary.pending_approvals ?? 0} pending admin approvals`}
+          title="7-Agent Approvals Queue"
+          value={`${health?.summary.pending_approvals ?? 0} Pending`}
+          subtitle="Human-in-the-loop safety gate active"
           accent="purple"
           badge="VERIFIED"
           icon={<ShieldCheck className="h-5 w-5" />}
@@ -157,7 +217,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h3 className="font-display text-base font-semibold text-white">Water Consumption Telemetry</h3>
-              <p className="text-xs text-slate-400">Simulated city-wide outflow (L/min)</p>
+              <p className="text-xs text-slate-400">Simulated campus-wide outflow (L/min)</p>
             </div>
             <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" compact />
           </div>
@@ -197,8 +257,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="glass-panel rounded-2xl p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="font-display text-base font-semibold text-white">Garbage Accumulation Statistics</h3>
-              <p className="text-xs text-slate-400">Current simulated fill % across monitored bins</p>
+              <h3 className="font-display text-base font-semibold text-white">Campus Waste Fill Statistics</h3>
+              <p className="text-xs text-slate-400">Current simulated fill % across SVCE smart bins</p>
             </div>
             <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" compact />
           </div>
@@ -223,11 +283,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Row: AI Predictions + Multi-Agent Activity */}
+      {/* Bottom Row: AI Predictions + 7-Agent Activity */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="glass-panel rounded-2xl p-5 lg:col-span-7">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-white">AI Prediction Summaries (Uncertainty-Aware)</h3>
+            <h3 className="font-display text-base font-semibold text-white">AI Prediction Reports (Uncertainty-Aware)</h3>
             <button onClick={() => onNavigate("multi-agent")} className="text-xs font-medium text-cyan-300 hover:underline">
               Inspect Trust Details →
             </button>
@@ -262,16 +322,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bot className="h-4 w-4 text-purple-300" />
-              <h3 className="font-display text-base font-semibold text-white">6-Agent Activity Status</h3>
+              <h3 className="font-display text-base font-semibold text-white">7-Agent Activity Status</h3>
             </div>
             <span className="font-mono text-[11px] text-slate-400">{latestExecution?.run_id || "—"}</span>
           </div>
-          <div className="space-y-2">
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {(latestExecution?.messages || []).map((m, idx) => (
               <div key={idx} className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-black/25 p-2.5 text-xs">
                 <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-white">{m.agent}</span>
                     <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
                       {m.status}

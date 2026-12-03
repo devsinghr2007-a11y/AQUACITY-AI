@@ -10,7 +10,7 @@ def _now_iso() -> str:
 
 
 def water_monitoring_agent(state: AquaCityGraphState) -> dict:
-    """Agent 1: Monitors water tank levels, net flow rates, leaks, and depletion risk."""
+    """Agent 1: Monitors simulated water tank levels, consumption rates, and leakage."""
     tanks = state["tanks_snapshot"]
     critical_tanks = []
     leaking_tanks = []
@@ -18,6 +18,7 @@ def water_monitoring_agent(state: AquaCityGraphState) -> dict:
     total_capacity = 0.0
     total_volume = 0.0
     total_consumption = 0.0
+    total_leakage = 0.0
 
     for t in tanks:
         cap = float(t["capacity_liters"])
@@ -31,6 +32,7 @@ def water_monitoring_agent(state: AquaCityGraphState) -> dict:
         total_capacity += cap
         total_volume += vol
         total_consumption += cons
+        total_leakage += leak
 
         if pct <= 25.0 or not t["supply_active"]:
             critical_tanks.append({"id": t["id"], "name": t["name"], "fill_pct": pct, "net_lpm": net})
@@ -45,6 +47,7 @@ def water_monitoring_agent(state: AquaCityGraphState) -> dict:
         "total_volume_liters": round(total_volume, 1),
         "city_reserve_pct": round((total_volume / max(total_capacity, 1.0)) * 100.0, 1),
         "total_consumption_lpm": round(total_consumption, 1),
+        "total_leakage_lpm": round(total_leakage, 1),
         "critical_tanks": critical_tanks,
         "leaking_tanks": leaking_tanks,
         "overflowing_tanks": overflowing_tanks,
@@ -53,12 +56,14 @@ def water_monitoring_agent(state: AquaCityGraphState) -> dict:
 
     msg: AgentMessage = {
         "agent": "WaterMonitoringAgent",
-        "role": "Water Infrastructure Telemetry Analyst",
+        "role": "SVCE Water Infrastructure Analyst",
+        "current_task": "Auditing overhead & underground tank reserves, flow rates, and leak signatures",
         "timestamp": _now_iso(),
         "status": "ALERT" if (critical_tanks or leaking_tanks or overflowing_tanks) else "NOMINAL",
+        "confidence": 0.96,
         "summary": (
-            f"Scanned {len(tanks)} virtual water tanks: city reserve at {report['city_reserve_pct']}% "
-            f"({len(critical_tanks)} critical, {len(leaking_tanks)} leaking, {len(overflowing_tanks)} overflowing)."
+            f"Scanned {len(tanks)} SVCE virtual water tanks: campus reserve at {report['city_reserve_pct']}% "
+            f"({total_consumption:.0f} L/min usage, {total_leakage:.0f} L/min leak, {len(critical_tanks)} critical)."
         ),
         "payload": report,
     }
@@ -66,7 +71,7 @@ def water_monitoring_agent(state: AquaCityGraphState) -> dict:
 
 
 def waste_monitoring_agent(state: AquaCityGraphState) -> dict:
-    """Agent 2: Monitors waste bins, fill percentages, zone accumulation, and overflows."""
+    """Agent 2: Monitors bin fill levels, waste categories, and collection priorities."""
     bins = state["bins_snapshot"]
     overflowing = []
     high_fill = []
@@ -95,11 +100,13 @@ def waste_monitoring_agent(state: AquaCityGraphState) -> dict:
 
     msg: AgentMessage = {
         "agent": "WasteMonitoringAgent",
-        "role": "Smart Sanitation Telemetry Analyst",
+        "role": "Campus Smart Sanitation Analyst",
+        "current_task": "Evaluating General, Dry, Wet & Recyclable bin fill levels across SVCE",
         "timestamp": _now_iso(),
         "status": "ALERT" if overflowing else ("WARN" if high_fill else "NOMINAL"),
+        "confidence": 0.95,
         "summary": (
-            f"Scanned {len(bins)} smart bins: {len(overflowing)} overflowing, {len(high_fill)} >=75% full. "
+            f"Scanned {len(bins)} smart campus bins: {len(overflowing)} overflowing, {len(high_fill)} >=75% full. "
             f"Highest accumulation zone: {highest_zone}."
         ),
         "payload": report,
@@ -133,7 +140,6 @@ def data_verification_agent(state: AquaCityGraphState) -> dict:
         sample_count = counts.get(eid, 0)
         values = series.get(eid, [])
 
-        # Statistical outlier detection using z-score on recent simulated values
         z_anomaly = False
         if len(values) >= 5:
             arr = np.array(values, dtype=float)
@@ -146,7 +152,6 @@ def data_verification_agent(state: AquaCityGraphState) -> dict:
                         {"entity_id": eid, "reason": f"Statistical telemetry spike (z={z:.2f})", "severity": "MEDIUM"}
                     )
 
-        # Domain consistency check
         if "capacity_liters" in entity:
             if float(entity["current_volume_liters"]) > float(entity["capacity_liters"]) * 1.05:
                 anomalies.append({"entity_id": eid, "reason": "Volume exceeds physical tank limit", "severity": "HIGH"})
@@ -190,8 +195,10 @@ def data_verification_agent(state: AquaCityGraphState) -> dict:
     msg: AgentMessage = {
         "agent": "DataVerificationAgent",
         "role": "Trust & Provenance Auditor",
+        "current_task": "Validating sensor stream freshness, z-score outliers, and evidence sufficiency",
         "timestamp": _now_iso(),
         "status": "WARN" if (anomalies or insufficient_entities) else "VERIFIED",
+        "confidence": overall_quality,
         "summary": (
             f"Audited {len(entity_trust)} simulated streams: quality score {overall_quality:.2f}, "
             f"{len(anomalies)} anomalies, {len(insufficient_entities)} insufficient-evidence entities."
@@ -317,11 +324,16 @@ def prediction_agent(state: AquaCityGraphState) -> dict:
         )
 
     insufficient_count = sum(1 for p in predictions if p["evidence_status"] == "INSUFFICIENT_EVIDENCE")
+    sufficient_confs = [p["confidence_score"] for p in predictions if p["evidence_status"] == "SUFFICIENT"]
+    avg_conf = round(sum(sufficient_confs) / max(len(sufficient_confs), 1), 2) if sufficient_confs else 0.0
+
     msg: AgentMessage = {
         "agent": "PredictionAgent",
-        "role": "Trust-Aware Predictive Forecaster",
+        "role": "Demand & Overflow Forecaster",
+        "current_task": "Forecasting 6h water demand depletion and 4h waste overflow horizons",
         "timestamp": _now_iso(),
         "status": "COMPLETED",
+        "confidence": avg_conf,
         "summary": (
             f"Generated {len(predictions)} uncertainty-bounded forecasts "
             f"({len(predictions) - insufficient_count} sufficient-evidence, {insufficient_count} withheld due to insufficient evidence)."
@@ -331,7 +343,7 @@ def prediction_agent(state: AquaCityGraphState) -> dict:
     return {"predictions_output": predictions, "messages": [*state["messages"], msg]}
 
 
-def optimization_agent(state: AquaCityGraphState) -> dict:
+def route_optimization_agent(state: AquaCityGraphState) -> dict:
     """Agent 5: Recommends water redistribution & nearest-neighbor optimal waste collection route."""
     tanks = state["tanks_snapshot"]
     bins = state["bins_snapshot"]
@@ -366,15 +378,15 @@ def optimization_agent(state: AquaCityGraphState) -> dict:
         if t["is_leaking"]
     ]
 
-    # Nearest-neighbor waste route optimization starting from depot (0, 0)
+    # Nearest-neighbor waste route optimization starting from SVCE Material Recovery Yard (27, -14.5)
     priority_bins = [b for b in bins if float(b["fill_percentage"]) >= 70.0 or b["is_overflowing"]]
     route = []
     total_distance = 0.0
-    cx, cz = 0.0, 0.0
+    cx, cz = 27.0, -14.5
     remaining = list(priority_bins)
     while remaining:
         nxt = min(remaining, key=lambda b: math.hypot(float(b["x"]) - cx, float(b["z"]) - cz))
-        dist = round(math.hypot(float(nxt["x"]) - cx, float(nxt["z"]) - cz) * 45.0, 1)  # scaled meters
+        dist = round(math.hypot(float(nxt["x"]) - cx, float(nxt["z"]) - cz) * 14.0, 1)
         total_distance += dist
         cx, cz = float(nxt["x"]), float(nxt["z"])
         route.append(
@@ -393,29 +405,94 @@ def optimization_agent(state: AquaCityGraphState) -> dict:
         "leak_mitigations": leak_repairs,
         "waste_collection_route": route,
         "total_route_meters": round(total_distance, 1),
-        "estimated_fuel_savings_pct": 18.4 if len(route) >= 2 else 5.0,
+        "estimated_fuel_savings_pct": 21.6 if len(route) >= 2 else 6.5,
     }
 
     msg: AgentMessage = {
-        "agent": "OptimizationAgent",
-        "role": "Resource & Route Optimizer",
+        "agent": "RouteOptimizationAgent",
+        "role": "EV Waste Route & Flow Optimizer",
+        "current_task": "Computing shortest EV collection path and campus water transfer balancing",
         "timestamp": _now_iso(),
         "status": "READY",
+        "confidence": 0.91,
         "summary": (
             f"Proposed {len(water_transfers)} water transfers, {len(leak_repairs)} leak mitigations, "
-            f"and a {len(route)}-stop waste route ({round(total_distance, 1)}m)."
+            f"and a {len(route)}-stop SVCE EV waste route ({round(total_distance, 1)}m)."
         ),
         "payload": plan,
     }
     return {"optimization_plan": plan, "messages": [*state["messages"], msg]}
 
 
+def alert_agent(state: AquaCityGraphState) -> dict:
+    """Agent 6: Generates warnings, emergency notifications, and triages citizen complaints."""
+    water = state["water_report"]
+    waste = state["waste_report"]
+    complaints = state.get("complaints_snapshot", [])
+
+    generated_alerts: list[dict] = []
+    for ct in water.get("critical_tanks", []):
+        generated_alerts.append(
+            {
+                "severity": "CRITICAL",
+                "category": "WATER",
+                "entity_id": ct["id"],
+                "title": f"Critical Reserve Warning: {ct['name']} ({ct['fill_pct']}%)",
+                "description": f"Simulated net flow {ct['net_lpm']} L/min; immediate admin-approved transfer advised.",
+            }
+        )
+    for lt in water.get("leaking_tanks", []):
+        generated_alerts.append(
+            {
+                "severity": "WARNING",
+                "category": "WATER",
+                "entity_id": lt["id"],
+                "title": f"Leakage Alert on {lt['id']} ({lt['leakage_lpm']:.1f} L/min)",
+                "description": f"Unaccounted pressure loss in {lt['zone']}.",
+            }
+        )
+    for ob in waste.get("overflowing_bins", []):
+        generated_alerts.append(
+            {
+                "severity": "CRITICAL",
+                "category": "WASTE",
+                "entity_id": ob["id"],
+                "title": f"Bin Overflow Alert: {ob['name']} ({ob['fill_pct']}%)",
+                "description": f"Urgent P1 collection needed in {ob['zone']}.",
+            }
+        )
+
+    open_complaints = [c for c in complaints if c.get("status") in ("SUBMITTED", "UNDER_REVIEW")]
+    report = {
+        "alerts_raised": len(generated_alerts),
+        "alerts": generated_alerts,
+        "open_citizen_complaints": len(open_complaints),
+        "safety_note": "AlertAgent raises notifications only; physical actions require SupervisorAgent + Admin approval.",
+    }
+
+    msg: AgentMessage = {
+        "agent": "AlertAgent",
+        "role": "Emergency & Complaint Triage Agent",
+        "current_task": "Generating threshold warnings and correlating campus citizen complaints",
+        "timestamp": _now_iso(),
+        "status": "ALERT" if generated_alerts else "NOMINAL",
+        "confidence": 0.94,
+        "summary": (
+            f"Evaluated {len(generated_alerts)} critical/warning triggers and triaged "
+            f"{len(open_complaints)} open citizen campus reports."
+        ),
+        "payload": report,
+    }
+    return {"alert_report": report, "messages": [*state["messages"], msg]}
+
+
 def supervisor_agent(state: AquaCityGraphState) -> dict:
-    """Agent 6: Coordinates recommendations, verifies trust threshold, and prepares approval queue."""
+    """Agent 7: Coordinates all 6 specialist agents and queues recommendations for human approval."""
     verification = state["verification_report"]
     opt = state["optimization_plan"]
     water = state["water_report"]
     waste = state["waste_report"]
+    alerts = state["alert_report"]
     quality = verification["overall_data_quality_score"]
 
     approvals_to_create: list[dict] = []
@@ -451,7 +528,7 @@ def supervisor_agent(state: AquaCityGraphState) -> dict:
         approvals_to_create.append(
             {
                 "action_type": "WASTE_ROUTE_DISPATCH",
-                "title": f"Dispatch EV Truck along {len(opt['waste_collection_route'])}-stop optimized route",
+                "title": f"Dispatch EV Truck along {len(opt['waste_collection_route'])}-stop SVCE route",
                 "rationale": (
                     f"Prioritizes {len(waste['overflowing_bins'])} overflowing and "
                     f"{len(waste['high_fill_bins'])} high-fill bins ({opt['total_route_meters']}m total)."
@@ -467,19 +544,23 @@ def supervisor_agent(state: AquaCityGraphState) -> dict:
     decision = {
         "coordination_status": "WAITING_APPROVAL" if requires_human else "COMPLETED",
         "trust_gate_passed": quality >= 0.55,
+        "auto_execution_blocked": True,
         "data_quality_score": quality,
         "approval_requests": approvals_to_create,
         "executive_summary": (
-            f"City reserve {water['city_reserve_pct']}%, {len(waste['overflowing_bins'])} overflowing bins, "
-            f"data quality {quality:.2f}. Queued {len(approvals_to_create)} action(s) for Administrator Approval."
+            f"SVCE reserve {water['city_reserve_pct']}%, {len(waste['overflowing_bins'])} overflowing bins, "
+            f"{alerts['alerts_raised']} active triggers, data quality {quality:.2f}. "
+            f"Queued {len(approvals_to_create)} recommendation(s) for Administrator Approval (auto-trigger disabled)."
         ),
     }
 
     msg: AgentMessage = {
         "agent": "SupervisorAgent",
         "role": "Chief Autonomous Coordinator",
+        "current_task": "Gating high-impact actions through human-in-the-loop administrator approval",
         "timestamp": _now_iso(),
         "status": decision["coordination_status"],
+        "confidence": quality,
         "summary": decision["executive_summary"],
         "payload": decision,
     }

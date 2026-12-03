@@ -51,6 +51,7 @@ class WasteBinOut(BaseModel):
     is_overflowing: bool
     collection_status: str
     waste_type: str
+    suggested_priority: str = "P4 - LOW"
     data_source: str
     last_collected_at: datetime
     last_telemetry_at: datetime

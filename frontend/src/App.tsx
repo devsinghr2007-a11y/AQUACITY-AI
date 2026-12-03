@@ -167,7 +167,7 @@ export function App() {
     try {
       const res = await api.runAgents("command_center_trigger", simulateInsufficientFor);
       pushNotification(
-        "LangGraph 6-Agent Run Complete",
+        "LangGraph 7-Agent Run Complete",
         `Run ${res.run_id} finished (${res.status}). Quality score: ${Math.round(res.data_quality_score * 100)}%.`,
         "success"
       );
@@ -317,6 +317,10 @@ export function App() {
               onNavigate={setActiveView}
               onRunAgents={() => handleRunAgents()}
               runningAgents={runningAgents}
+              onCollectBin={handleCollectBin}
+              onSelectTankForSim={setSelectedTankId}
+              onSimulateTank={handleSimulateTank}
+              busyAction={busyAction}
             />
           )}
           {activeView === "digital-twin" && (
@@ -326,6 +330,8 @@ export function App() {
               onNavigate={setActiveView}
               onCollectBin={handleCollectBin}
               onSelectTankForSim={setSelectedTankId}
+              onSimulateTank={handleSimulateTank}
+              busyAction={busyAction}
             />
           )}
           {activeView === "tank-simulator" && (

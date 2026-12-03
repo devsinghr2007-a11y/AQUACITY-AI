@@ -7,10 +7,49 @@ from sqlalchemy.orm import Session
 from backend.config import UPLOAD_DIR
 from backend.schemas import ComplaintVerifyRequest
 from backend.ws_hub import ws_hub
-from database.models import Alert, CitizenComplaint
+from database.models import Alert, CitizenComplaint, WasteBin, WaterTank
 from database.session import get_db
 
 router = APIRouter(prefix="/api/complaints", tags=["Citizen Portal"])
+
+
+def _triage_complaint_with_ai(db: Session, category: str, zone: str, priority: str) -> str:
+    """Connect citizen report to simulated telemetry for Water/Waste/Alert agent triage."""
+    if category in ("WATER_LEAKAGE", "WATER_WASTAGE", "WATER_SHORTAGE", "EMPTY_WATER_TANK"):
+        tanks = db.query(WaterTank).all()
+        zone_tanks = [t for t in tanks if zone.lower() in t.zone.lower()] or tanks
+        leaking = [t for t in zone_tanks if t.is_leaking]
+        low = [t for t in zone_tanks if (t.current_volume_liters / max(t.capacity_liters, 1.0)) <= 0.30]
+        if leaking:
+            t = leaking[0]
+            return (
+                f"WaterMonitoringAgent + AlertAgent: Correlates with simulated leak ({t.leakage_rate_lpm:.1f} L/min) "
+                f"on {t.id}. Queued inspection & valve check for admin approval (no auto-shutoff)."
+            )
+        if low:
+            t = low[0]
+            pct = (t.current_volume_liters / max(t.capacity_liters, 1.0)) * 100.0
+            return (
+                f"WaterMonitoringAgent: {t.id} simulated reserve is low ({pct:.1f}%). "
+                f"SupervisorAgent recommends pressure balancing after admin verification."
+            )
+        return (
+            f"DataVerificationAgent: No matching simulated anomaly in {zone} yet; "
+            f"flagged as CITIZEN_REPORT_UNVERIFIED ({priority} priority) for campus inspector review."
+        )
+
+    bins = db.query(WasteBin).all()
+    zone_bins = [b for b in bins if zone.lower() in b.zone.lower()] or bins
+    full_bins = sorted(zone_bins, key=lambda b: b.fill_percentage, reverse=True)
+    if full_bins and full_bins[0].fill_percentage >= 70.0:
+        b = full_bins[0]
+        return (
+            f"WasteMonitoringAgent + RouteOptimizationAgent: {b.id} reads {b.fill_percentage:.1f}% "
+            f"({b.suggested_priority}). Added to EV collection dispatch recommendation."
+        )
+    return (
+        f"AlertAgent: Logged campus sanitation report in {zone} ({priority} priority) for facilities inspection."
+    )
 
 
 def _serialize(c: CitizenComplaint) -> dict:
@@ -23,6 +62,8 @@ def _serialize(c: CitizenComplaint) -> dict:
         "location_text": c.location_text,
         "zone": c.zone,
         "description": c.description,
+        "priority": c.priority or "MEDIUM",
+        "ai_recommendation": c.ai_recommendation,
         "photo_url": c.photo_url,
         "status": c.status,
         "data_source": c.data_source,
@@ -50,9 +91,14 @@ async def submit_complaint(
     location_text: str = Form(...),
     zone: str = Form(...),
     description: str = Form(...),
+    priority: str = Form(default="MEDIUM"),
     photo: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
 ):
+    clean_priority = priority.strip().upper()
+    if clean_priority not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+        clean_priority = "MEDIUM"
+
     photo_url = None
     if photo and photo.filename:
         ext = Path(photo.filename).suffix.lower() or ".png"
@@ -65,6 +111,8 @@ async def submit_complaint(
         photo_url = f"/uploads/{filename}"
 
     tracking_code = f"AC-2026-{uuid.uuid4().hex[:4].upper()}"
+    ai_rec = _triage_complaint_with_ai(db, category, zone, clean_priority)
+
     complaint = CitizenComplaint(
         tracking_code=tracking_code,
         citizen_name=citizen_name,
@@ -73,6 +121,8 @@ async def submit_complaint(
         location_text=location_text,
         zone=zone,
         description=description,
+        priority=clean_priority,
+        ai_recommendation=ai_rec,
         photo_url=photo_url,
         status="SUBMITTED",
         data_source="CITIZEN_REPORT_UNVERIFIED",
@@ -80,9 +130,9 @@ async def submit_complaint(
     db.add(complaint)
     db.add(
         Alert(
-            title=f"New Citizen Report [{tracking_code}]: {category.replace('_', ' ')}",
+            title=f"New Campus Report [{tracking_code} · {clean_priority}]: {category.replace('_', ' ')}",
             description=f"{location_text} ({zone}) — {description[:140]}",
-            severity="WARNING",
+            severity="CRITICAL" if clean_priority == "CRITICAL" else "WARNING",
             category="CITIZEN_REPORT",
             entity_id=tracking_code,
             data_source="CITIZEN_REPORT_UNVERIFIED",

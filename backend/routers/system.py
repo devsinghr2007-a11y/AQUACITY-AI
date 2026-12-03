@@ -20,6 +20,18 @@ def system_health(db: Session = Depends(get_db)):
 
     total_cap = sum(t.capacity_liters for t in tanks)
     total_vol = sum(t.current_volume_liters for t in tanks)
+    total_cons_lpm = sum(t.consumption_rate_lpm for t in tanks)
+    total_leak_lpm = sum(t.leakage_rate_lpm for t in tanks if t.is_leaking)
+    overflowing_bins = sum(1 for b in bins if b.is_overflowing or b.fill_percentage >= 95.0)
+    leaking_tanks = sum(1 for t in tanks if t.is_leaking)
+
+    # Campus Sustainability Score (0-100) derived from simulated water efficiency, leak control & waste readiness
+    reserve_ratio = total_vol / max(total_cap, 1.0)
+    water_score = min(35.0, reserve_ratio * 45.0)
+    leak_penalty = min(20.0, leaking_tanks * 8.0 + total_leak_lpm * 0.15)
+    waste_penalty = min(20.0, overflowing_bins * 9.0)
+    quality_bonus = (latest_exec.data_quality_score if latest_exec else 0.94) * 25.0
+    sustainability_score = round(max(15.0, min(99.0, water_score + 40.0 + quality_bonus - leak_penalty - waste_penalty)), 1)
 
     return {
         "status": "ONLINE",
@@ -34,8 +46,12 @@ def system_health(db: Session = Depends(get_db)):
         "summary": {
             "total_water_capacity_liters": round(total_cap, 1),
             "current_water_availability_liters": round(total_vol, 1),
+            "total_consumption_lpm": round(total_cons_lpm, 1),
+            "estimated_leakage_lpm": round(total_leak_lpm, 1),
             "monitored_tanks": len(tanks),
             "total_waste_points": len(bins),
+            "overflowing_bins": overflowing_bins,
+            "campus_sustainability_score": sustainability_score,
             "critical_alerts": sum(1 for a in active_alerts if a.severity == "CRITICAL"),
             "warning_alerts": sum(1 for a in active_alerts if a.severity == "WARNING"),
             "pending_approvals": pending_approvals,

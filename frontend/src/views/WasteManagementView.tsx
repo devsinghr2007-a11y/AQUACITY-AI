@@ -81,7 +81,15 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
                 </span>
               </div>
               <p className="mt-1 truncate text-sm font-semibold text-white">{b.name}</p>
-              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                <span className="rounded border border-cyan-400/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-cyan-200">
+                  {b.waste_type}
+                </span>
+                <span className="rounded border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-amber-200">
+                  {b.suggested_priority || (b.is_overflowing ? "P1 - URGENT" : b.fill_percentage >= 75 ? "P2 - HIGH" : "P4 - LOW")}
+                </span>
+              </div>
+              <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
                 <MapPin className="h-3 w-3 text-cyan-400" />
                 {b.zone} — {b.location_label}
               </p>
@@ -121,15 +129,19 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
           <div className="space-y-4 lg:col-span-6">
             <div className="glass-panel rounded-2xl p-5">
               <h4 className="font-display text-sm font-semibold text-white">Bin Telemetry & Simulation Controls</h4>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
                   <p className="text-slate-400">Fill</p>
                   <p className="mt-1 font-mono text-lg font-bold text-emerald-300">{selectedBin.fill_percentage}%</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Current Mass</p>
-                  <p className="mt-1 font-mono text-base font-semibold text-white">
-                    {selectedBin.current_fill_kg.toFixed(0)} kg
+                  <p className="text-slate-400">Category</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-cyan-200">{selectedBin.waste_type}</p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <p className="text-slate-400">Priority</p>
+                  <p className="mt-1 font-mono text-xs font-bold text-rose-300">
+                    {selectedBin.suggested_priority || (selectedBin.is_overflowing ? "P1 - URGENT" : "P3 - MEDIUM")}
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
