@@ -12,6 +12,7 @@ import {
   Box,
   Building2,
   Camera,
+  Compass,
   Droplets,
   Eye,
   Footprints,
@@ -115,6 +116,7 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   const [daylightMode, setDaylightMode] = useState(true);
   const [firstPersonMode, setFirstPersonMode] = useState(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>("photo");
+  const compassRef = useRef<HTMLDivElement | null>(null);
 
   const layerPipelinesRef = useRef(layerPipelines);
   const layerRouteRef = useRef(layerRoute);
@@ -538,6 +540,14 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
         trk.mesh.rotateY(-Math.PI / 2);
       });
 
+      // Update live campus compass rose orientation from camera forward vector
+      if (compassRef.current) {
+        const fwd = new THREE.Vector3();
+        camera.getWorldDirection(fwd);
+        const deg = Math.round((Math.atan2(fwd.x, -fwd.z) * 180) / Math.PI);
+        compassRef.current.style.transform = `rotate(${-deg}deg)`;
+      }
+
       renderer.render(scene, camera);
     };
     animate();
@@ -711,6 +721,24 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
             <span className="px-2 font-mono text-[10px] text-purple-200">Drag screen to look around</span>
           )}
         </div>
+
+        {/* Live Campus Compass Rose HUD */}
+        <button
+          onClick={() => handlePresetClick("top")}
+          title="Live SVCE Campus Compass — Click for North-Up Top View"
+          className="glass-panel absolute bottom-4 right-4 flex flex-col items-center gap-1 rounded-2xl px-3 py-2 text-[10px] text-slate-200 transition hover:border-cyan-400/50"
+        >
+          <div className="relative flex h-11 w-11 items-center justify-center rounded-full border border-cyan-400/35 bg-slate-950/75">
+            <span className="absolute top-0.5 font-mono text-[8px] font-bold text-rose-400">N</span>
+            <span className="absolute bottom-0.5 font-mono text-[8px] text-slate-400">S</span>
+            <span className="absolute left-1 font-mono text-[8px] text-slate-400">W</span>
+            <span className="absolute right-1 font-mono text-[8px] text-slate-400">E</span>
+            <div ref={compassRef} className="transition-transform duration-75">
+              <Compass className="h-5 w-5 text-cyan-300" />
+            </div>
+          </div>
+          <span className="font-mono text-[9px] text-cyan-300">COMPASS</span>
+        </button>
 
         {/* Click-to-Inspect HUD Drawer */}
         {syncedSelected && (

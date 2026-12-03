@@ -299,7 +299,8 @@ export function buildCampusDigitalTwinScene(
   const hallRoofTex = createTiledCladdingTexture("#cbd5e1", "#64748b", 12, 10);
   const gaugeTex = createWaterGaugeTexture();
   const gateSignTex = addSignCanvas("SVCE BENGALURU · VIDYANAGAR", "#0c4a6e", "#f8fafc");
-  disposables.push(clockTex, solarTex, pyramidLowerTex, pyramidUpperTex, hallRoofTex, gaugeTex, gateSignTex);
+  const porticoCrestTex = addSignCanvas("SRI VENKATESHWARA COLLEGE OF ENG.", "#7dc4ee", "#0c4a6e");
+  disposables.push(clockTex, solarTex, pyramidLowerTex, pyramidUpperTex, hallRoofTex, gaugeTex, gateSignTex, porticoCrestTex);
 
   // Lighting
   const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
@@ -456,6 +457,20 @@ export function buildCampusDigitalTwinScene(
   clockMesh.rotation.y = -Math.PI / 2;
   clockMesh.position.set(-5.03, 4.15, 0);
   pyramidBuilding.add(clockMesh);
+
+  const porticoCrest = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4, 0.55),
+    new THREE.MeshBasicMaterial({ map: porticoCrestTex })
+  );
+  porticoCrest.rotation.y = -Math.PI / 2;
+  porticoCrest.position.set(-5.03, 5.45, 0);
+  pyramidBuilding.add(porticoCrest);
+
+  // Connecting L-wing corridor joining Left Academic Wing to Pyramid Block (as seen in photo)
+  const connectorWing = makeBox(6.5, 4.4, 7.2, facadeBlueMat, -3.5, 2.2, -9.2);
+  const connectorTrim = makeBox(6.6, 0.32, 7.4, facadeTrimMat, -3.5, 4.5, -9.2);
+  campusGroup.add(connectorWing, connectorTrim);
+  addSolarArrayRow(campusGroup, solarTex, -3.5, 4.7, -9.2, 5.4, 3.2, 0.28);
 
   const drum = makeBox(7.8, 1.1, 7.8, whiteMat, 0, 5.75, 0);
   pyramidBuilding.add(drum);
