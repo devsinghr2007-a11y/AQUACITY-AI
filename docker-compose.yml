@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aquacity-postgres
+    environment:
+      POSTGRES_USER: aquacity
+      POSTGRES_PASSWORD: aquacity_secret
+      POSTGRES_DB: aquacity_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - aquacity_pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aquacity -d aquacity_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  aquacity_pgdata:

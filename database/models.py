@@ -1,0 +1,178 @@
+from datetime import datetime, timezone
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from database.session import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class WaterTank(Base):
+    __tablename__ = "water_tanks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    zone: Mapped[str] = mapped_column(String(64), nullable=False)
+    x: Mapped[float] = mapped_column(Float, default=0.0)
+    y: Mapped[float] = mapped_column(Float, default=0.0)
+    z: Mapped[float] = mapped_column(Float, default=0.0)
+    capacity_liters: Mapped[float] = mapped_column(Float, nullable=False)
+    current_volume_liters: Mapped[float] = mapped_column(Float, nullable=False)
+    inlet_rate_lpm: Mapped[float] = mapped_column(Float, default=120.0)
+    consumption_rate_lpm: Mapped[float] = mapped_column(Float, default=85.0)
+    leakage_rate_lpm: Mapped[float] = mapped_column(Float, default=0.0)
+    supply_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_leaking: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_overflowing: Mapped[bool] = mapped_column(Boolean, default=False)
+    simulation_mode: Mapped[str] = mapped_column(String(32), default="normal")
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
+    quality_ph: Mapped[float] = mapped_column(Float, default=7.2)
+    pressure_bar: Mapped[float] = mapped_column(Float, default=3.4)
+    last_telemetry_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class WasteBin(Base):
+    __tablename__ = "waste_bins"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    zone: Mapped[str] = mapped_column(String(64), nullable=False)
+    location_label: Mapped[str] = mapped_column(String(160), nullable=False)
+    x: Mapped[float] = mapped_column(Float, default=0.0)
+    y: Mapped[float] = mapped_column(Float, default=0.0)
+    z: Mapped[float] = mapped_column(Float, default=0.0)
+    capacity_kg: Mapped[float] = mapped_column(Float, default=250.0)
+    current_fill_kg: Mapped[float] = mapped_column(Float, default=0.0)
+    fill_percentage: Mapped[float] = mapped_column(Float, default=0.0)
+    accumulation_rate_kg_hr: Mapped[float] = mapped_column(Float, default=12.0)
+    is_overflowing: Mapped[bool] = mapped_column(Boolean, default=False)
+    collection_status: Mapped[str] = mapped_column(String(32), default="NORMAL")
+    waste_type: Mapped[str] = mapped_column(String(32), default="MIXED_MUNICIPAL")
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
+    last_collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_telemetry_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WasteCollectionLog(Base):
+    __tablename__ = "waste_collection_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bin_id: Mapped[str] = mapped_column(String(32), ForeignKey("waste_bins.id", ondelete="CASCADE"), nullable=False)
+    collected_kg: Mapped[float] = mapped_column(Float, nullable=False)
+    truck_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    route_efficiency_score: Mapped[float] = mapped_column(Float, default=0.91)
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TelemetryRecord(Base):
+    __tablename__ = "telemetry_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    entity_id: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    metric_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    metric_value: Mapped[float] = mapped_column(Float, nullable=False)
+    unit: Mapped[str] = mapped_column(String(24), nullable=False)
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    freshness_seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    anomaly_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(24), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    entity_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
+    status: Mapped[str] = mapped_column(String(24), default="ACTIVE")
+    acknowledged_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=False)
+    approval_status: Mapped[str] = mapped_column(String(24), default="NOT_REQUIRED")
+    approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Prediction(Base):
+    __tablename__ = "predictions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    target_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    predicted_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    predicted_unit: Mapped[str] = mapped_column(String(32), nullable=False)
+    horizon_hours: Mapped[float] = mapped_column(Float, default=6.0)
+    confidence_score: Mapped[float] = mapped_column(Float, nullable=False)
+    uncertainty_margin: Mapped[float] = mapped_column(Float, default=0.0)
+    evidence_status: Mapped[str] = mapped_column(String(32), default="SUFFICIENT")
+    data_freshness_label: Mapped[str] = mapped_column(String(24), default="FRESH")
+    data_source: Mapped[str] = mapped_column(String(64), default="AI_SIMULATION_FORECAST")
+    human_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    verified_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    actual_outcome: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    accuracy_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentExecution(Base):
+    __tablename__ = "agent_executions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    trigger: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    agent_trace_json: Mapped[str] = mapped_column(Text, nullable=False)
+    data_quality_score: Mapped[float] = mapped_column(Float, nullable=False)
+    anomalies_detected: Mapped[int] = mapped_column(Integer, default=0)
+    recommendations_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ApprovalRequest(Base):
+    __tablename__ = "approval_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    action_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    target_entity_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    proposed_payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    confidence_score: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="PENDING")
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CitizenComplaint(Base):
+    __tablename__ = "citizen_complaints"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    tracking_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    citizen_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    contact_info: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(48), nullable=False)
+    location_text: Mapped[str] = mapped_column(String(200), nullable=False)
+    zone: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="SUBMITTED")
+    data_source: Mapped[str] = mapped_column(String(64), default="CITIZEN_REPORT_UNVERIFIED")
+    admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verified_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

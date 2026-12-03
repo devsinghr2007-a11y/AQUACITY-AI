@@ -1,0 +1,81 @@
+import logging
+import os
+from typing import Generator
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+logger = logging.getLogger("aquacity.database")
+
+DEFAULT_PG_URL = "postgresql+psycopg2://aquacity:aquacity_secret@localhost:5432/aquacity_db"
+DEFAULT_SQLITE_URL = "sqlite:///./aquacity_local.db"
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _create_resilient_engine():
+    configured_url = os.getenv("DATABASE_URL", DEFAULT_PG_URL)
+    allow_fallback = os.getenv("ALLOW_SQLITE_FALLBACK", "true").lower() == "true"
+    sqlite_url = os.getenv("SQLITE_FALLBACK_URL", DEFAULT_SQLITE_URL)
+
+    if configured_url.startswith("postgresql"):
+        try:
+            pg_engine = create_engine(
+                configured_url,
+                pool_pre_ping=True,
+                pool_size=10,
+                max_overflow=20,
+                connect_args={"connect_timeout": 2},
+            )
+            with pg_engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            logger.info("Connected to PostgreSQL database.")
+            return pg_engine, "PostgreSQL", configured_url
+        except Exception as exc:
+            if not allow_fallback:
+                raise RuntimeError(f"PostgreSQL connection failed and fallback disabled: {exc}") from exc
+            logger.warning(
+                "PostgreSQL unavailable (%s). Using local SQLite persistent store (%s) for software-only demo.",
+                exc.__class__.__name__,
+                sqlite_url,
+            )
+
+    connect_args = {"check_same_thread": False} if sqlite_url.startswith("sqlite") else {}
+    local_engine = create_engine(sqlite_url, connect_args=connect_args, pool_pre_ping=True)
+    engine_label = "SQLite (Local Persistent Fallback — PostgreSQL Ready)" if sqlite_url.startswith("sqlite") else "PostgreSQL"
+    return local_engine, engine_label, sqlite_url
+
+
+engine, ACTIVE_DB_BACKEND, ACTIVE_DB_URL = _create_resilient_engine()
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def init_db() -> None:
+    import database.models  # noqa: F401
+    Base.metadata.create_all(bind=engine)
+
+
+def db_status() -> dict:
+    healthy = False
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        healthy = True
+    except Exception:
+        healthy = False
+    return {
+        "backend": ACTIVE_DB_BACKEND,
+        "healthy": healthy,
+        "postgres_configured": os.getenv("DATABASE_URL", DEFAULT_PG_URL).startswith("postgresql"),
+        "using_fallback": "SQLite" in ACTIVE_DB_BACKEND,
+    }
