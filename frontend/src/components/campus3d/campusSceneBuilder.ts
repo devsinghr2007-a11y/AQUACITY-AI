@@ -498,11 +498,11 @@ export function buildCampusDigitalTwinScene(
     {
       kind: "building",
       id: "svce-pyramid",
-      name: "SVCE Main Pyramid Block & Auditorium",
-      category: "Administration & Auditorium",
+      name: "SVCE Pyramid Block (Reception, Foundation Office & Auditorium)",
+      category: "Main Block & Auditorium",
       verification: "PHOTO_VERIFIED",
       description:
-        "Iconic SVCE Bengaluru Pyramid Clock-Tower landmark with dual-tone solar/glazed pyramid roof, central portico, and main auditorium hall. Supplied by rooftop TANK-02.",
+        "Iconic SVCE Bengaluru Pyramid Clock-Tower housing the Main Entrance Portico, Reception Area, Foundation Office, and Auditorium from the official Virtual Tour. Supplied by rooftop TANK-02.",
       waterZone: "Main Pyramid & Auditorium Block",
     },
     clickableMeshes
@@ -531,11 +531,11 @@ export function buildCampusDigitalTwinScene(
     {
       kind: "building",
       id: "svce-left-wing",
-      name: "North Academic Wing (Classrooms & Labs)",
-      category: "Academic Buildings",
+      name: "North Academic Wing (CSE, ISE, ECE & Basic Science Labs)",
+      category: "Academic Departments & Labs",
       verification: "PHOTO_VERIFIED",
       description:
-        "Two-story open-corridor academic block with rooftop photovoltaic solar arrays and overhead reservoir TANK-01.",
+        "Two-story open-corridor academic wing housing CSE, ISE, ECE, and Basic Science laboratories from the SVCE Virtual Tour, topped with solar arrays and overhead reservoir TANK-01.",
       waterZone: "North Academic Block",
     },
     clickableMeshes
@@ -616,18 +616,19 @@ export function buildCampusDigitalTwinScene(
     {
       kind: "building",
       id: "svce-right-wing",
-      name: "East Solar Academic & R&D Labs Wing",
-      category: "Classrooms & Laboratories",
+      name: "East Academic Wing (CSE-AI, CSE-DS, Civil Labs & Seminar Hall)",
+      category: "Departments, Labs & Seminar Hall",
       verification: "PHOTO_VERIFIED",
       description:
-        "East campus wing lined with parallel photovoltaic solar rows and rainwater harvesting tank TANK-03.",
+        "East campus wing featuring CSE(AI), CSE(DS), Civil Engg Labs, Smart Classrooms & Seminar Hall from the SVCE Virtual Tour, lined with solar rows and rainwater tank TANK-03.",
       waterZone: "East Labs & Canteen Zone",
     },
     clickableMeshes
   );
 
   // =========================================================================
-  // 6. ILLUSTRATIVE PERIMETER FACILITIES: ENTRANCE GATE, CANTEEN & PARKING
+  // 6. ILLUSTRATIVE PERIMETER FACILITIES FROM OFFICIAL SVCE VIRTUAL TOUR:
+  //    ENTRANCE GATE, CANTEEN/CAFETERIA, PARKING, HOSTELS & SPORTS COMPLEX
   // =========================================================================
   // SVCE Main Entrance Gate (South Avenue)
   const gateGroup = new THREE.Group();
@@ -647,18 +648,18 @@ export function buildCampusDigitalTwinScene(
     {
       kind: "building",
       id: "svce-entrance-gate",
-      name: "SVCE Main Campus Entrance Gate (Illustrative)",
-      category: "College Entrance",
+      name: "SVCE Main Gate & Entrance (Virtual Tour)",
+      category: "Main Gate & Reception",
       verification: "ILLUSTRATIVE_ELEMENT",
       description:
-        "Illustrative campus main entrance archway along the southern access avenue (placed outside the aerial photo crop).",
+        "SVCE Main Gate & security entry from the official SVCE Virtual Tour (illustrative placement on southern avenue).",
       waterZone: "West Campus Entrance & Parking",
     },
     clickableMeshes
   );
   campusGroup.add(gateGroup);
 
-  // Student Canteen Pavilion (East Promenade)
+  // Student Cafeteria Pavilion (East Promenade)
   const canteenGroup = new THREE.Group();
   canteenGroup.position.set(14.5, 0, 16.5);
   const canteenBase = makeBox(6.8, 2.5, 4.0, whiteMat, 0, 1.25, 0);
@@ -670,11 +671,11 @@ export function buildCampusDigitalTwinScene(
     {
       kind: "building",
       id: "svce-canteen",
-      name: "SVCE Student Canteen Pavilion (Illustrative)",
-      category: "Student Canteen",
+      name: "SVCE Cafeteria & Student Dining (Virtual Tour)",
+      category: "Cafeteria & Canteen",
       verification: "ILLUSTRATIVE_ELEMENT",
       description:
-        "Illustrative student canteen & dining pavilion positioned near the east courtyard promenade and wet/recyclable waste collection pods.",
+        "Student Cafeteria featured in the SVCE Virtual Tour Facilities menu (illustrative placement beside east solar wing & wet waste hub).",
       waterZone: "East Labs & Canteen Zone",
     },
     clickableMeshes
@@ -709,6 +710,69 @@ export function buildCampusDigitalTwinScene(
     clickableMeshes
   );
   campusGroup.add(parkingGroup);
+
+  // Boys Hostel & Girls Hostel Blocks (North-East / North-West Campus Perimeter — Virtual Tour Facilities)
+  const hostelMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.7 });
+  const boysHostel = makeBox(11.5, 6.2, 5.4, hostelMat, 22.0, 3.1, -27.5);
+  const boysHostelRoof = makeBox(11.8, 0.3, 5.7, facadeTrimMat, 22.0, 6.3, -27.5);
+  campusGroup.add(boysHostel, boysHostelRoof);
+  addRooftopSintexTank(campusGroup, 19.0, 6.45, -27.5, 0x0f172a);
+  addRooftopSintexTank(campusGroup, 20.5, 6.45, -27.5, 0x0f172a);
+  tagBuilding(
+    [boysHostel, boysHostelRoof],
+    {
+      kind: "building",
+      id: "svce-boys-hostel",
+      name: "SVCE Boys Hostel Block (Virtual Tour)",
+      category: "Student Residential Hostel",
+      verification: "ILLUSTRATIVE_ELEMENT",
+      description:
+        "Boys Hostel facility from the SVCE Virtual Tour (illustrative placement on north-east perimeter with rooftop water storage tanks).",
+      waterZone: "North Academic Block",
+    },
+    clickableMeshes
+  );
+
+  const girlsHostel = makeBox(11.5, 6.2, 5.4, hostelMat, -18.0, 3.1, -27.5);
+  const girlsHostelRoof = makeBox(11.8, 0.3, 5.7, facadeTrimMat, -18.0, 6.3, -27.5);
+  campusGroup.add(girlsHostel, girlsHostelRoof);
+  addRooftopSintexTank(campusGroup, -21.0, 6.45, -27.5, 0x0f172a);
+  addRooftopSintexTank(campusGroup, -19.5, 6.45, -27.5, 0x0f172a);
+  tagBuilding(
+    [girlsHostel, girlsHostelRoof],
+    {
+      kind: "building",
+      id: "svce-girls-hostel",
+      name: "SVCE Girls Hostel Block (Virtual Tour)",
+      category: "Student Residential Hostel",
+      verification: "ILLUSTRATIVE_ELEMENT",
+      description:
+        "Girls Hostel facility from the SVCE Virtual Tour (illustrative placement on north-west perimeter with rooftop water storage tanks).",
+      waterZone: "North Academic Block",
+    },
+    clickableMeshes
+  );
+
+  // Sports Complex: Cricket / Football Ground + Basketball & Tennis Courts (East Perimeter — Virtual Tour Sports)
+  const sportsTurf = makeBox(16.0, 0.08, 18.0, new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }), 42.0, 0.01, -4.0, false);
+  const pitchStrip = makeBox(2.2, 0.09, 6.5, plazaMat, 42.0, 0.02, -4.0, false);
+  const basketballCourt = makeBox(11.0, 0.09, 7.0, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.8 }), 41.0, 0.02, 11.5, false);
+  const courtBorder = makeBox(11.4, 0.07, 7.4, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 41.0, 0.01, 11.5, false);
+  campusGroup.add(sportsTurf, pitchStrip, courtBorder, basketballCourt);
+  tagBuilding(
+    [sportsTurf, basketballCourt],
+    {
+      kind: "building",
+      id: "svce-sports",
+      name: "SVCE Sports Complex (Cricket, Football & Basketball)",
+      category: "Sports & Athletics",
+      verification: "ILLUSTRATIVE_ELEMENT",
+      description:
+        "Outdoor Cricket, Football, Tennis & Basketball complex featured in the SVCE Virtual Tour Sports section (illustrative east campus grounds).",
+      waterZone: "East Labs & Canteen Zone",
+    },
+    clickableMeshes
+  );
 
   // =========================================================================
   // 7. PALM TREES & SHADE CANOPY TREES (Photo-Verified)

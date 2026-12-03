@@ -116,6 +116,7 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   const [daylightMode, setDaylightMode] = useState(true);
   const [firstPersonMode, setFirstPersonMode] = useState(false);
   const [activePreset, setActivePreset] = useState<CameraPreset>("photo");
+  const [tourMode, setTourMode] = useState<"3d" | "360" | "split">("3d");
   const compassRef = useRef<HTMLDivElement | null>(null);
 
   const layerPipelinesRef = useRef(layerPipelines);
@@ -231,6 +232,7 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   }, []);
 
   useEffect(() => {
+    if (tourMode === "360") return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -572,11 +574,56 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
       renderer.dispose();
       cameraCtrlRef.current = null;
     };
-  }, [assetSignature, height]);
+  }, [assetSignature, height, tourMode]);
 
   return (
     <div className="space-y-3">
+      {/* Experience Switcher: Interactive 3D Digital Twin vs Official SVCE 360 Virtual Tour */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/20 bg-black/30 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setTourMode("3d")}
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+              tourMode === "3d"
+                ? "border-cyan-400/50 bg-cyan-500/25 text-cyan-100"
+                : "border-white/10 bg-white/5 text-slate-300 hover:border-cyan-400/30"
+            }`}
+          >
+            3D Digital Twin (Water &amp; Waste)
+          </button>
+          <button
+            onClick={() => setTourMode("360")}
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+              tourMode === "360"
+                ? "border-sky-400/50 bg-sky-500/25 text-sky-100"
+                : "border-white/10 bg-white/5 text-slate-300 hover:border-sky-400/30"
+            }`}
+          >
+            Official SVCE 360° Virtual Tour
+          </button>
+          <button
+            onClick={() => setTourMode("split")}
+            className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+              tourMode === "split"
+                ? "border-purple-400/50 bg-purple-500/25 text-purple-100"
+                : "border-white/10 bg-white/5 text-slate-300 hover:border-purple-400/30"
+            }`}
+          >
+            Split View (3D + 360°)
+          </button>
+        </div>
+        <a
+          href="https://svcengg.edu.in/virtual-tour"
+          target="_blank"
+          rel="noreferrer"
+          className="text-[11px] font-medium text-cyan-300 hover:underline"
+        >
+          Source: svcengg.edu.in/virtual-tour ↗
+        </a>
+      </div>
+
       {/* Interactive Toolbar */}
+      {tourMode !== "360" && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="flex items-center gap-1 text-xs font-medium text-slate-400">
@@ -656,7 +703,10 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
           </button>
         </div>
       </div>
+      )}
 
+      <div className={tourMode === "split" ? "grid grid-cols-1 gap-3 lg:grid-cols-2" : ""}>
+      {tourMode !== "360" && (
       <div className="relative overflow-hidden rounded-2xl border border-cyan-500/25 shadow-2xl">
         <div ref={mountRef} className="w-full" style={{ height }} />
 
@@ -887,6 +937,34 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
             )}
           </div>
         )}
+      </div>
+      )}
+
+      {(tourMode === "360" || tourMode === "split") && (
+        <div className="relative overflow-hidden rounded-2xl border border-sky-500/30 bg-slate-950 shadow-2xl" style={{ height }}>
+          <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/90 px-3.5 py-2 text-xs">
+            <span className="font-semibold text-sky-200">
+              Official SVCE Bengaluru 360° Campus Tour (EasyTourz)
+            </span>
+            <a
+              href="https://www.easytourz.com/BT-EmabedTour/DEMO/5d111f3d2f317eb1"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[11px] text-cyan-300 hover:underline"
+            >
+              Open Full Tour ↗
+            </a>
+          </div>
+          <iframe
+            title="SVCE Bengaluru Official 360 Virtual Tour"
+            src="https://www.easytourz.com/BT-EmabedTour/DEMO/5d111f3d2f317eb1"
+            className="h-[calc(100%-36px)] w-full border-0"
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
+      )}
       </div>
 
       {/* Inline Interactive 3D Tank Simulator Modal when clicking a tank */}
