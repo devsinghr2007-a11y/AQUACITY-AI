@@ -29,11 +29,8 @@ export const DigitalTwinView: React.FC<DigitalTwinViewProps> = ({
     <div className="space-y-4">
       <div>
         <h2 className="font-display text-2xl font-bold text-white">
-          SVCE Bengaluru — 3D Campus Digital Twin
+          3D
         </h2>
-        <p className="text-sm text-slate-400">
-          Interactive 3D twin of Sri Venkateshwara College of Engineering, Bengaluru. Hover or click buildings, overhead &amp; underground water tanks, smart waste pods, or explore in First-Person Walk mode.
-        </p>
       </div>
 
       <SVCECampusCanvas

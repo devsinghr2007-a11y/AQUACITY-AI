@@ -24,10 +24,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ health, tanks, bins, p
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">AI Sustainability PDF Report Generator</h2>
-          <p className="text-sm text-slate-400">
-            Export daily, weekly, or monthly SVCE Bengaluru sustainability reports covering water, leakage, waste, rainwater, predictions &amp; recommendations.
-          </p>
+          <h2 className="font-display text-2xl font-bold text-white">Reports</h2>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>
@@ -35,11 +32,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ health, tanks, bins, p
       <div className="glass-panel rounded-2xl p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <label className="space-y-1 text-xs text-slate-300">
-            <span>Report Frequency</span>
+            <span>Period</span>
             <select value={period} onChange={(e) => setPeriod(e.target.value as any)} className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-white">
-              <option value="daily">Daily Report</option>
-              <option value="weekly">Weekly Report</option>
-              <option value="monthly">Monthly Report</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
             </select>
           </label>
           <label className="space-y-1 text-xs text-slate-300">

@@ -72,11 +72,11 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
           <span>
-            <strong>Autonomous Safety Guardrail:</strong> AI predictions and optimization plans never trigger physical valve or fleet actions automatically — every high-impact recommendation requires explicit Administrator Approval below.
+            <strong>Guardrail:</strong> Admin approval required.
           </span>
         </div>
         <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] text-emerald-200">
-          HUMAN-IN-THE-LOOP ENFORCED
+          SAFE
         </span>
       </div>
 
@@ -86,7 +86,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-purple-300" />
             <h3 className="font-display text-base font-semibold text-white">
-              Animated 7-Agent Communication Network ({latest?.run_id || "—"})
+              Agents ({latest?.run_id || "—"})
             </h3>
           </div>
           <div className="flex items-center gap-2 text-xs">

@@ -150,10 +150,7 @@ export const ChatbotView: React.FC = () => {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-display text-2xl font-bold text-white">AQUA ASSIST — 3D Campus AI Copilot</h2>
-        <p className="text-sm text-slate-400">
-          Interactive 3D AI assistant grounded in live SVCE Bengaluru simulated telemetry, alerts, and 7-agent optimization plans.
-        </p>
+        <h2 className="font-display text-2xl font-bold text-white">Chat</h2>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -174,12 +171,9 @@ export const ChatbotView: React.FC = () => {
         <div className="glass-panel flex flex-col items-center justify-center rounded-2xl p-5 text-center lg:col-span-4">
           <AquaAssist3DOrb thinking={loading} />
           <span className="mt-1 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-0.5 font-mono text-[11px] text-cyan-200">
-            {loading ? "ANALYZING TELEMETRY..." : "AQUA ASSIST ONLINE"}
+            {loading ? "Thinking..." : "Online"}
           </span>
-          <h3 className="mt-2 font-display text-base font-bold text-white">SVCE Smart Campus Copilot</h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Strictly queries real PostgreSQL / SQLite telemetry &amp; verified reports. Never invents sensor values.
-          </p>
+          <h3 className="mt-2 font-display text-base font-bold text-white">Copilot</h3>
         </div>
 
         {/* Chat Conversation Panel */}

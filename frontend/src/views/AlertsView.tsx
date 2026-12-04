@@ -37,10 +37,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">Alert Management Center</h2>
-          <p className="text-sm text-slate-400">
-            Real-time severity classification, acknowledgement workflow, false-alarm tracking, and administrator approval gates.
-          </p>
+          <h2 className="font-display text-2xl font-bold text-white">Alerts</h2>
         </div>
         <div className="flex gap-1.5 rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
           {(["ALL", "CRITICAL", "WARNING", "NORMAL"] as const).map((sev) => (

@@ -31,10 +31,7 @@ export const EmergencyMapView: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">AI Emergency Campus Map &amp; Incident Timeline</h2>
-          <p className="text-sm text-slate-400">
-            Real-time SVCE campus emergency overlay highlighting critical leaks, bin overflows, affected buildings, and maintenance team dispatches.
-          </p>
+          <h2 className="font-display text-2xl font-bold text-white">Map</h2>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>
@@ -44,7 +41,7 @@ export const EmergencyMapView: React.FC = () => {
           {/* Interactive Spatial SVCE Map */}
           <div className="glass-panel rounded-2xl p-4 lg:col-span-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-cyan-300">SVCE Bengaluru Spatial Incident Overlay</span>
+              <span className="font-semibold text-cyan-300">SVCE Map</span>
               <div className="flex flex-wrap gap-3 text-[11px] text-slate-300">
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical ({data.summary.critical_nodes})</span>
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Warning ({data.summary.warning_nodes})</span>

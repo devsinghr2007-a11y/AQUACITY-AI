@@ -37,10 +37,7 @@ export const DemandPredictionView: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">Smart Campus Water Demand Prediction (Scikit-learn)</h2>
-          <p className="text-sm text-slate-400">
-            Ridge regression forecasting trained on SVCE historical telemetry &amp; diurnal campus consumption baselines with explicit uncertainty bounds.
-          </p>
+          <h2 className="font-display text-2xl font-bold text-white">Forecast</h2>
         </div>
         <ProvenanceBadge source="AI_SIMULATION_FORECAST" />
       </div>
@@ -48,19 +45,19 @@ export const DemandPredictionView: React.FC = () => {
       <div className="glass-panel rounded-2xl p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className="space-y-1 text-xs text-slate-300">
-            <span>SVCE Students Count</span>
+            <span>Students</span>
             <input type="number" value={students} onChange={(e) => setStudents(Number(e.target.value))} className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 font-mono text-white" />
           </label>
           <label className="space-y-1 text-xs text-slate-300">
-            <span>Expected Attendance (%)</span>
+            <span>Attendance %</span>
             <input type="number" min={10} max={100} value={attendance} onChange={(e) => setAttendance(Number(e.target.value))} className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 font-mono text-white" />
           </label>
           <label className="space-y-1 text-xs text-slate-300">
-            <span>Rainfall Assumption (mm)</span>
+            <span>Weather mm</span>
             <input type="number" min={0} max={300} value={rainfallMm} onChange={(e) => setRainfallMm(Number(e.target.value))} className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 font-mono text-white" />
           </label>
           <label className="space-y-1 text-xs text-slate-300">
-            <span>Total Tank Capacity (L)</span>
+            <span>Capacity (L)</span>
             <input type="number" step={5000} value={capacityL} onChange={(e) => setCapacityL(Number(e.target.value))} className="w-full rounded-xl border border-white/15 bg-slate-950 px-3 py-2 font-mono text-white" />
           </label>
           <div className="flex items-end">

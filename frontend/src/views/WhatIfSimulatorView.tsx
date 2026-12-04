@@ -56,10 +56,7 @@ export const WhatIfSimulatorView: React.FC<WhatIfSimulatorViewProps> = ({ tanks 
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">AI What-If Scenario Simulator</h2>
-          <p className="text-sm text-slate-400">
-            Stress-test SVCE Bengaluru water &amp; waste resilience across 8 contingency scenarios and compare normal vs. simulated impacts side-by-side.
-          </p>
+          <h2 className="font-display text-2xl font-bold text-white">Scenarios</h2>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>

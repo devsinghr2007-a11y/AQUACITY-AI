@@ -28,8 +28,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ analytics }) => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">System Analytics & AI Performance</h2>
-          <p className="text-sm text-slate-400">{analytics.data_source_note}</p>
+          <h2 className="font-display text-2xl font-bold text-white">Charts</h2>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>

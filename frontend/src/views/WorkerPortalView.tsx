@@ -110,26 +110,21 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
           </div>
           <div>
             <h2 className="font-display text-xl font-bold text-white">
-              Worker Dispatch Portal — {currentUser.name}
+              {currentUser.name}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-cyan-200">
-                WORK TYPE: {(currentUser.work_type || "GENERAL").replace(/_/g, " ")}
+                {(currentUser.work_type || "WORKER").replace(/_/g, " ")}
               </span>
               <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                <Mail className="h-3 w-3" /> Email Verified ({currentUser.email})
+                <Mail className="h-3 w-3" /> Verified
               </span>
-              {currentUser.mobile_number && (
-                <span className="flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
-                  <Phone className="h-3 w-3" /> Mobile: {currentUser.mobile_number}
-                </span>
-              )}
             </div>
           </div>
         </div>
         <div className="text-right text-xs">
-          <p className="font-mono text-lg font-bold text-amber-300">{openTasks.length} Active Tasks</p>
-          <p className="text-slate-400">{completedTasks.length} completed</p>
+          <p className="font-mono text-lg font-bold text-amber-300">{openTasks.length} Open</p>
+          <p className="text-slate-400">{completedTasks.length} Done</p>
         </div>
       </div>
 

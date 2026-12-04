@@ -92,18 +92,15 @@ export const SustainabilityView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            Sustainability Score, Finance, Green Champions &amp; Multi-Campus
+            Eco
           </h2>
-          <p className="text-sm text-slate-400">
-            Transparent formula-driven SVCE sustainability scoring, ROI analytics, student engagement leaderboards, and multi-college scaling.
-          </p>
         </div>
         <div className="flex flex-wrap rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
           {[
-            { k: "score", label: "Sustainability Score", icon: Leaf },
-            { k: "finance", label: "Financial ROI", icon: Calculator },
-            { k: "champions", label: "Green Champions", icon: Trophy },
-            { k: "campuses", label: "Multi-Campus", icon: Building2 },
+            { k: "score", label: "Score", icon: Leaf },
+            { k: "finance", label: "ROI", icon: Calculator },
+            { k: "champions", label: "Champions", icon: Trophy },
+            { k: "campuses", label: "Campuses", icon: Building2 },
           ].map((t) => {
             const Icon = t.icon;
             return (
