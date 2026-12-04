@@ -116,16 +116,27 @@ def send_sms_via_gateway(recipient_mobile: str, otp_code: str, purpose: str) -> 
 
     if twilio_sid and twilio_token and twilio_from:
         e164 = _normalize_e164(recipient_mobile)
+        payload = {"To": e164, "Body": body_text}
+        if twilio_from.startswith("MG"):
+            payload["MessagingServiceSid"] = twilio_from
+        else:
+            payload["From"] = _normalize_e164(twilio_from)
         try:
             resp = httpx.post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{twilio_sid}/Messages.json",
                 auth=(twilio_sid, twilio_token),
-                data={"From": twilio_from, "To": e164, "Body": body_text},
+                data=payload,
                 timeout=10.0,
             )
             if 200 <= resp.status_code < 300:
                 return True, f"OTP SMS sent directly to {e164} via Twilio.", "TWILIO_SMS_SENT"
-            return False, f"Twilio SMS error (HTTP {resp.status_code}). Check credentials & verified number.", "SIMULATED_LOCAL_OTP"
+            err_msg = f"HTTP {resp.status_code}"
+            try:
+                err_data = resp.json()
+                err_msg = f"{err_data.get('message', err_msg)} (Code {err_data.get('code', '')})"
+            except Exception:
+                pass
+            return False, f"Twilio SMS rejected: {err_msg}", "SIMULATED_LOCAL_OTP"
         except Exception as exc:
             logger.warning("Twilio SMS error: %s", exc)
             return False, f"Twilio SMS connection error ({exc.__class__.__name__}).", "SIMULATED_LOCAL_OTP"
