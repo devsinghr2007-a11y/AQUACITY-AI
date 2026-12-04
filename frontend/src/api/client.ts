@@ -360,6 +360,17 @@ export const api = {
     const qs = params.toString();
     return request<WorkNotificationItem[]>(`/api/work-notifications${qs ? `?${qs}` : ""}`);
   },
+  dispatchBinToWorker: (payload: {
+    bin_id: string;
+    admin_name?: string;
+    assigned_worker_email?: string;
+    assigned_worker_name?: string;
+    note?: string;
+  }) =>
+    request<WorkNotificationItem>("/api/work-notifications/dispatch-bin", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   approveWorkNotification: (
     id: number,
     payload: { admin_name?: string; assigned_worker_email?: string; assigned_worker_name?: string; note?: string }

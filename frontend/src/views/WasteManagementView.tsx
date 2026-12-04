@@ -14,11 +14,15 @@ import {
 import { api } from "../api/client";
 import { WasteBin3DModel } from "../components/WasteBin3DModel";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
-import type { WasteBin, WasteCollectionLog } from "../types/aquacity";
+import type { WasteBin, WasteCollectionLog, WorkerProfileItem } from "../types/aquacity";
 
 interface WasteManagementViewProps {
   bins: WasteBin[];
   history: WasteCollectionLog[];
+  workers?: WorkerProfileItem[];
+  adminName?: string;
+  onNotify?: (title: string, message: string, level?: "info" | "warning" | "critical" | "success") => void;
+  onRefresh?: () => Promise<void>;
   onAccumulate: (binId: string, deltaPct?: number) => Promise<void>;
   onCollect: (binId: string, truckId?: string) => Promise<void>;
 }
@@ -28,11 +32,26 @@ const WASTE_CATEGORIES = ["Wet waste", "Dry waste", "Plastic", "Paper", "Metal",
 export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
   bins,
   history,
+  workers = [],
+  adminName = "SVCE Admin",
+  onNotify,
+  onRefresh,
   onAccumulate,
   onCollect,
 }) => {
   const [selectedBinId, setSelectedBinId] = useState<string>(bins[0]?.id || "BIN-01");
   const [busy, setBusy] = useState(false);
+  const [selectedWorkerEmail, setSelectedWorkerEmail] = useState<string>("");
+  const [dispatchMsg, setDispatchMsg] = useState<string | null>(null);
+
+  const garbageWorkers = workers.filter((w) => w.work_type === "GARBAGE_TAKER");
+  const workerChoices = garbageWorkers.length > 0 ? garbageWorkers : workers;
+
+  useEffect(() => {
+    if (!selectedWorkerEmail && workerChoices.length > 0) {
+      setSelectedWorkerEmail(workerChoices[0].email);
+    }
+  }, [workerChoices, selectedWorkerEmail]);
 
   // Module 7: AI Waste Sorting System
   const [wasteFile, setWasteFile] = useState<File | null>(null);
@@ -222,59 +241,115 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
           </div>
 
           <div className="space-y-4 lg:col-span-6">
-            <div className="glass-panel rounded-2xl p-5">
-              <h4 className="font-display text-sm font-semibold text-white">Bin Telemetry &amp; Simulation Controls</h4>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+            <div className="glass-panel space-y-4 rounded-2xl p-5">
+              <div className="flex items-center justify-between">
+                <h4 className="font-display text-sm font-semibold text-white">Controls</h4>
+                <span className="font-mono text-xs text-cyan-300">{selectedBin.id}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3 lg:grid-cols-5">
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Fill</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-emerald-300">{selectedBin.fill_percentage}%</p>
+                  <p className="text-[11px] text-slate-400">Fill</p>
+                  <p className="mt-1 font-mono text-base font-bold text-emerald-300">{selectedBin.fill_percentage}%</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Category</p>
-                  <p className="mt-1 font-mono text-sm font-bold text-cyan-200">{selectedBin.waste_type}</p>
+                  <p className="text-[11px] text-slate-400">Type</p>
+                  <p className="mt-1 truncate font-mono text-xs font-bold text-cyan-200">{selectedBin.waste_type}</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Priority</p>
-                  <p className="mt-1 font-mono text-xs font-bold text-rose-300">
-                    {selectedBin.suggested_priority || (selectedBin.is_overflowing ? "P1 - URGENT" : "P3 - MEDIUM")}
+                  <p className="text-[11px] text-slate-400">Priority</p>
+                  <p className="mt-1 font-mono text-sm font-bold text-rose-300">
+                    {selectedBin.is_overflowing ? "P1" : selectedBin.fill_percentage >= 75 ? "P2" : "P4"}
                   </p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Rate</p>
-                  <p className="mt-1 font-mono text-base font-semibold text-cyan-300">
+                  <p className="text-[11px] text-slate-400">Rate</p>
+                  <p className="mt-1 font-mono text-sm font-semibold text-cyan-300">
                     {selectedBin.accumulation_rate_kg_hr} kg/h
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-slate-400">Status</p>
-                  <p className="mt-1 font-mono text-xs font-semibold text-amber-300">{selectedBin.collection_status}</p>
+                <div className="col-span-2 rounded-xl border border-white/10 bg-black/30 p-3 sm:col-span-1">
+                  <p className="text-[11px] text-slate-400">Status</p>
+                  <p className="mt-1 truncate font-mono text-xs font-semibold text-amber-300">
+                    {selectedBin.collection_status}
+                  </p>
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   disabled={busy}
                   onClick={() => handleAccumulate(22)}
-                  className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:opacity-50"
                 >
                   <PlusCircle className="h-4 w-4" />
-                  Simulate Accumulation (+22%)
+                  +22% Fill
                 </button>
                 <button
                   disabled={busy}
                   onClick={handleCollect}
-                  className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30 disabled:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30 disabled:opacity-50"
                 >
                   <Truck className="h-4 w-4" />
-                  Dispatch Collection &amp; Empty
+                  Empty Bin
                 </button>
+              </div>
+
+              {/* Admin -> Garbage Taker Request */}
+              <div className="space-y-2 rounded-xl border border-cyan-400/25 bg-cyan-500/5 p-3">
+                <p className="font-mono text-[11px] font-semibold text-cyan-200">Assign Worker</p>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={selectedWorkerEmail}
+                    onChange={(e) => setSelectedWorkerEmail(e.target.value)}
+                    className="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white"
+                  >
+                    {workerChoices.length === 0 ? (
+                      <option value="">Garbage Taker Crew</option>
+                    ) : (
+                      workerChoices.map((w) => (
+                        <option key={w.email} value={w.email}>
+                          {w.full_name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      setDispatchMsg(null);
+                      try {
+                        const target = workerChoices.find((w) => w.email === selectedWorkerEmail);
+                        const res = await api.dispatchBinToWorker({
+                          bin_id: selectedBin.id,
+                          admin_name: adminName,
+                          assigned_worker_email: target?.email,
+                          assigned_worker_name: target?.full_name || "Garbage Taker Crew",
+                        });
+                        const msg = `Sent ${selectedBin.id} -> ${res.assigned_worker_name || "Worker"}`;
+                        setDispatchMsg(msg);
+                        onNotify?.("Sent", msg, "success");
+                        await onRefresh?.();
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+                  >
+                    Request Pickup
+                  </button>
+                </div>
+                {dispatchMsg && (
+                  <p className="font-mono text-[11px] text-emerald-300">{dispatchMsg}</p>
+                )}
               </div>
             </div>
 
             <div className="glass-panel rounded-2xl p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
                 <History className="h-4 w-4 text-cyan-300" />
-                Recent Waste Collection History
+                History
               </div>
               <div className="mt-3 max-h-44 space-y-2 overflow-y-auto pr-1">
                 {history.map((log) => (

@@ -1,8 +1,10 @@
+import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from backend.services.notification_helpers import resolve_zone_3d
 from backend.ws_hub import ws_hub
 from database.models import Alert, AppUser, CitizenComplaint, WasteBin, WaterTank, WorkNotification
 from database.session import get_db
@@ -22,6 +24,14 @@ class WorkCompleteRequest(BaseModel):
     worker_name: str
     worker_email: str = ""
     resolution_note: str = "Completed on site and verified."
+
+
+class BinDispatchRequest(BaseModel):
+    bin_id: str
+    admin_name: str = "SVCE Facilities Admin"
+    assigned_worker_email: str | None = None
+    assigned_worker_name: str | None = None
+    note: str = ""
 
 
 def _serialize_notification(n: WorkNotification) -> dict:
@@ -80,6 +90,74 @@ def list_work_notifications(
 
     rows = q.order_by(WorkNotification.created_at.desc()).limit(60).all()
     return [_serialize_notification(r) for r in rows]
+
+
+@router.post("/dispatch-bin", response_model=dict)
+async def dispatch_bin_to_worker(payload: BinDispatchRequest, db: Session = Depends(get_db)):
+    """Admin sends a direct pickup request for a specific bin to a Garbage Taker."""
+    bin_obj = db.query(WasteBin).filter(WasteBin.id == payload.bin_id).first()
+    if not bin_obj:
+        raise HTTPException(status_code=404, detail="Waste bin not found")
+
+    now = datetime.now(timezone.utc)
+    z3d = resolve_zone_3d(bin_obj.zone)
+    existing = (
+        db.query(WorkNotification)
+        .filter(
+            WorkNotification.entity_id == bin_obj.id,
+            WorkNotification.entity_type == "waste_bin",
+            WorkNotification.task_status != "COMPLETED",
+            WorkNotification.approval_status != "REJECTED",
+        )
+        .first()
+    )
+    if existing:
+        item = existing
+        item.approval_status = "DISPATCHED"
+        item.approved_by = payload.admin_name
+        item.approved_at = now
+        if payload.assigned_worker_email:
+            item.assigned_worker_email = payload.assigned_worker_email
+        item.assigned_worker_name = payload.assigned_worker_name or item.assigned_worker_name or "Garbage Taker Crew"
+        if payload.note:
+            item.description = f"{item.description} | {payload.note}"
+    else:
+        item = WorkNotification(
+            notification_code=f"WN-{uuid.uuid4().hex[:6].upper()}",
+            event_type="BIN_FULL",
+            title=f"Pickup {bin_obj.id} ({bin_obj.fill_percentage:.0f}%)",
+            description=payload.note or f"Clear {bin_obj.name} at {bin_obj.location_label}.",
+            entity_id=bin_obj.id,
+            entity_type="waste_bin",
+            zone=bin_obj.zone,
+            block_id_3d=z3d["block_id_3d"],
+            focus_x=bin_obj.x,
+            focus_y=1.2,
+            focus_z=bin_obj.z,
+            severity="CRITICAL" if bin_obj.fill_percentage >= 90 else "WARNING",
+            target_role="WORKER",
+            target_work_type="GARBAGE_TAKER",
+            approval_status="DISPATCHED",
+            task_status="OPEN",
+            approved_by=payload.admin_name,
+            approved_at=now,
+            assigned_worker_email=payload.assigned_worker_email,
+            assigned_worker_name=payload.assigned_worker_name or "Garbage Taker Crew",
+            data_source="ADMIN_DISPATCH",
+        )
+        db.add(item)
+
+    db.commit()
+    db.refresh(item)
+    await ws_hub.broadcast(
+        {
+            "type": "work_notification_dispatched",
+            "notification_code": item.notification_code,
+            "target_work_type": item.target_work_type,
+            "entity_id": item.entity_id,
+        }
+    )
+    return _serialize_notification(item)
 
 
 @router.post("/{notif_id}/approve", response_model=dict)
@@ -164,9 +242,31 @@ async def complete_work_notification(notif_id: int, payload: WorkCompleteRequest
     item.completed_at = now
     item.resolution_note = f"{payload.resolution_note} ({action_summary})"
 
+    # Notify Admin that worker completed/cleared the task (same data flow for all workers)
+    admin_alert = Alert(
+        title=f"Cleared: {item.entity_id} by {payload.worker_name}",
+        description=f"{payload.worker_name} ({item.target_work_type.replace('_', ' ').title()}): {action_summary}",
+        category="WASTE" if item.entity_type == "waste_bin" else "WATER",
+        severity="NORMAL",
+        entity_id=item.entity_id,
+        status="ACTIVE",
+        data_source="VERIFIED_HUMAN_REPORT",
+        requires_approval=False,
+        approval_status="APPROVED",
+    )
+    db.add(admin_alert)
+
     db.commit()
     db.refresh(item)
-    await ws_hub.broadcast({"type": "work_notification_completed", "notification_code": item.notification_code, "message": action_summary})
+    await ws_hub.broadcast(
+        {
+            "type": "work_notification_completed",
+            "notification_code": item.notification_code,
+            "worker_name": payload.worker_name,
+            "entity_id": item.entity_id,
+            "message": f"{payload.worker_name}: {action_summary}",
+        }
+    )
     return {"notification": _serialize_notification(item), "action_summary": action_summary}
 
 

@@ -234,6 +234,8 @@ export function App() {
             msg.new_alerts.forEach((a: any) => {
               pushNotification("New Telemetry Alert", a.title, a.severity === "CRITICAL" ? "critical" : "warning");
             });
+          } else if (msg.type === "work_notification_completed") {
+            pushNotification("Cleared", msg.message || "Task done", "success");
           }
           refreshAll();
         },
@@ -557,6 +559,10 @@ export function App() {
             <WasteManagementView
               bins={bins}
               history={wasteHistory}
+              workers={workers}
+              adminName={currentUser?.name}
+              onNotify={pushNotification}
+              onRefresh={refreshAll}
               onAccumulate={handleAccumulateBin}
               onCollect={handleCollectBin}
             />

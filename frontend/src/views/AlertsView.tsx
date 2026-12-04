@@ -30,6 +30,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
   const pendingDispatch = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL");
   const autoStopped = workNotifications.filter((w) => w.event_type === "TANK_FULL_AUTO_STOP");
   const dispatched = workNotifications.filter((w) => w.approval_status === "DISPATCHED" && w.task_status !== "COMPLETED");
+  const completedTasks = workNotifications.filter((w) => w.task_status === "COMPLETED");
 
   const visible = filter === "ALL" ? alerts : alerts.filter((a) => a.severity === filter);
 
@@ -185,6 +186,27 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
             </div>
           )}
         </div>
+
+        {completedTasks.length > 0 && (
+          <div className="glass-panel space-y-2.5 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4">
+            <h3 className="font-display text-sm font-bold text-emerald-200">
+              Cleared ({completedTasks.length})
+            </h3>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {completedTasks.slice(0, 6).map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-xs">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-white">{c.entity_id} · {c.completed_by || "Worker"}</p>
+                    <p className="truncate text-[11px] text-emerald-300">{c.resolution_note || "Cleared"}</p>
+                  </div>
+                  <span className="shrink-0 rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
+                    Done
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {visible.map((a) => {
           const sevStyle =
