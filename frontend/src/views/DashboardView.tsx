@@ -143,74 +143,74 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Campus Control Centre KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="Total Campus Water Capacity"
+          title="Capacity"
           value={`${(totalCap / 1000).toFixed(1)}k L`}
-          subtitle={`${health?.summary.monitored_tanks ?? tanks.length} overhead & underground tanks`}
+          subtitle={`${health?.summary.monitored_tanks ?? tanks.length} tanks`}
           accent="blue"
-          badge="SIMULATED"
+          badge="Water"
           icon={<Droplets className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />
         <StatCard
-          title="Simulated Water Availability"
+          title="Available"
           value={`${(totalAvail / 1000).toFixed(1)}k L`}
-          subtitle={`${reservePct}% reserve · ${depletionLabel}`}
+          subtitle={`${reservePct}%`}
           accent="cyan"
-          badge="DEPLETION"
+          badge="Level"
           icon={<Gauge className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />
         <StatCard
-          title="Water Consumption & Leakage"
+          title="Usage"
           value={`${totalConsLpm.toFixed(0)} L/m`}
-          subtitle={`Est. leakage: ${estLeakLpm.toFixed(1)} L/min`}
+          subtitle={`Loss ${estLeakLpm.toFixed(1)} L/m`}
           accent={estLeakLpm > 0 ? "amber" : "cyan"}
-          badge="SIMULATED"
+          badge="Flow"
           icon={<Waves className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />
         <StatCard
-          title="Campus Sustainability Score"
-          value={`${sustainabilityScore} / 100`}
-          subtitle={`Trust quality: ${Math.round((health?.summary.last_data_quality_score ?? 0.94) * 100)}%`}
+          title="Eco"
+          value={`${sustainabilityScore}/100`}
+          subtitle={`${Math.round((health?.summary.last_data_quality_score ?? 0.94) * 100)}%`}
           accent="emerald"
-          badge="AI INDEX"
+          badge="Index"
           icon={<Leaf className="h-5 w-5" />}
           onClick={() => onNavigate("analytics")}
         />
         <StatCard
-          title="Total Campus Waste Bins"
-          value={`${health?.summary.total_waste_points ?? bins.length} Bins`}
-          subtitle={`General · Dry · Wet · Recyclable (${avgWasteFill}% avg)`}
+          title="Bins"
+          value={`${health?.summary.total_waste_points ?? bins.length}`}
+          subtitle={`${avgWasteFill}% avg`}
           accent="emerald"
-          badge="SIMULATED"
+          badge="Waste"
           icon={<Recycle className="h-5 w-5" />}
           onClick={() => onNavigate("waste-management")}
         />
         <StatCard
-          title="Waste Collection & Overflows"
-          value={`${overflowingBins} Overflow`}
-          subtitle={`${bins.filter((b) => b.collection_status === "SCHEDULED").length} scheduled for EV pickup`}
+          title="Overflow"
+          value={`${overflowingBins}`}
+          subtitle={`${bins.filter((b) => b.collection_status === "SCHEDULED").length} queued`}
           accent={overflowingBins > 0 ? "rose" : "emerald"}
-          badge="ALERTING"
+          badge="Alert"
           icon={<AlertTriangle className="h-5 w-5" />}
           onClick={() => onNavigate("waste-management")}
         />
         <StatCard
-          title="Active Campus Alerts"
+          title="Alerts"
           value={`${(health?.summary.critical_alerts ?? 0) + (health?.summary.warning_alerts ?? 0)}`}
-          subtitle={`${health?.summary.critical_alerts ?? 0} critical · ${health?.summary.warning_alerts ?? 0} warnings`}
+          subtitle={`${health?.summary.critical_alerts ?? 0} critical`}
           accent={(health?.summary.critical_alerts ?? 0) > 0 ? "rose" : "amber"}
-          badge="ALERTS"
+          badge="Live"
           icon={<AlertTriangle className="h-5 w-5" />}
           onClick={() => onNavigate("alerts")}
         />
         <StatCard
-          title="7-Agent Approvals Queue"
-          value={`${health?.summary.pending_approvals ?? 0} Pending`}
-          subtitle="Human-in-the-loop safety gate active"
+          title="Approvals"
+          value={`${health?.summary.pending_approvals ?? 0}`}
+          subtitle="Pending"
           accent="purple"
-          badge="VERIFIED"
+          badge="Queue"
           icon={<ShieldCheck className="h-5 w-5" />}
           onClick={() => onNavigate("multi-agent")}
         />
@@ -220,10 +220,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="glass-panel rounded-2xl p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-base font-semibold text-white">Water Consumption Telemetry</h3>
-              <p className="text-xs text-slate-400">Simulated campus-wide outflow (L/min)</p>
-            </div>
+            <h3 className="font-display text-base font-semibold text-white">Water Flow</h3>
             <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" compact />
           </div>
           <div className="h-64">
@@ -261,10 +258,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="glass-panel rounded-2xl p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h3 className="font-display text-base font-semibold text-white">Campus Waste Fill Statistics</h3>
-              <p className="text-xs text-slate-400">Current simulated fill % across SVCE smart bins</p>
-            </div>
+            <h3 className="font-display text-base font-semibold text-white">Bin Fill</h3>
             <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" compact />
           </div>
           <div className="h-64">
@@ -292,9 +286,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="glass-panel rounded-2xl p-5 lg:col-span-7">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-white">AI Prediction Reports (Uncertainty-Aware)</h3>
+            <h3 className="font-display text-base font-semibold text-white">Forecasts</h3>
             <button onClick={() => onNavigate("multi-agent")} className="text-xs font-medium text-cyan-300 hover:underline">
-              Inspect Trust Details →
+              Details →
             </button>
           </div>
           <div className="space-y-2.5">
@@ -312,12 +306,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <ProvenanceBadge source="INSUFFICIENT_EVIDENCE" compact />
                     ) : (
                       <span className="font-mono text-xs text-emerald-300">
-                        Conf {Math.round(p.confidence_score * 100)}% · {p.data_freshness_label}
+                        {Math.round(p.confidence_score * 100)}%
                       </span>
                     )}
                   </div>
                 </div>
-                <p className="mt-1.5 text-xs text-slate-300">{p.summary}</p>
+                <p className="mt-1 truncate text-xs text-slate-300">{p.summary}</p>
               </div>
             ))}
           </div>
@@ -327,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bot className="h-4 w-4 text-purple-300" />
-              <h3 className="font-display text-base font-semibold text-white">7-Agent Activity Status</h3>
+              <h3 className="font-display text-base font-semibold text-white">Agents</h3>
             </div>
             <span className="font-mono text-[11px] text-slate-400">{latestExecution?.run_id || "—"}</span>
           </div>
@@ -342,7 +336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {m.status}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-400">{m.summary}</p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400">{m.summary}</p>
                 </div>
               </div>
             ))}

@@ -172,11 +172,11 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         <div className="glass-panel rounded-2xl p-5 lg:col-span-6">
           <div className="mb-3 flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-emerald-300" />
-            <h3 className="font-display text-base font-semibold text-white">Supervisor Approval Workflows</h3>
+            <h3 className="font-display text-base font-semibold text-white">Approvals</h3>
           </div>
           <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
             {approvals.length === 0 ? (
-              <p className="text-xs text-slate-400">No approval requests queued yet.</p>
+              <p className="text-xs text-slate-400">Empty</p>
             ) : (
               approvals.map((req) => (
                 <div key={req.id} className="rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
@@ -192,38 +192,37 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
                             : "bg-emerald-500/20 text-emerald-300"
                         }`}
                       >
-                        RISK: {req.risk_level}
+                        {req.risk_level}
                       </span>
                       <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-slate-200">
                         {req.status}
                       </span>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-sm font-semibold text-white">{req.title}</p>
-                  <p className="mt-1 text-slate-300">{req.rationale}</p>
+                  <p className="mt-1.5 truncate text-sm font-semibold text-white">{req.title}</p>
                   <p className="mt-1 font-mono text-[11px] text-slate-400">
-                    Confidence: {Math.round(req.confidence_score * 100)}% · Target: {req.target_entity_id}
+                    {Math.round(req.confidence_score * 100)}% · {req.target_entity_id}
                   </p>
 
                   {req.status === "PENDING" ? (
                     <div className="mt-3 space-y-2">
                       <input
                         type="text"
-                        placeholder="Optional administrator decision note..."
+                        placeholder="Note..."
                         value={notes[req.id] || ""}
                         onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
                         className="w-full rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-400"
                       />
                       <div className="flex gap-2">
                         <button
-                          onClick={() => onDecideApproval(req.id, "APPROVED", notes[req.id] || "Approved via Control Centre")}
+                          onClick={() => onDecideApproval(req.id, "APPROVED", notes[req.id] || "Approved")}
                           className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500/20 py-2 font-semibold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approve &amp; Execute
+                          Approve
                         </button>
                         <button
-                          onClick={() => onDecideApproval(req.id, "REJECTED", notes[req.id] || "Rejected by admin")}
+                          onClick={() => onDecideApproval(req.id, "REJECTED", notes[req.id] || "Rejected")}
                           className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-500/20 py-2 font-semibold text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/30"
                         >
                           <XCircle className="h-3.5 w-3.5" />
@@ -233,7 +232,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
                     </div>
                   ) : (
                     <p className="mt-2 font-mono text-[11px] text-slate-400">
-                      Reviewed by {req.reviewed_by} ({req.reviewer_note || "No note"})
+                      {req.reviewed_by}
                     </p>
                   )}
                 </div>
@@ -245,7 +244,7 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         <div className="glass-panel rounded-2xl p-5 lg:col-span-6">
           <div className="mb-3 flex items-center gap-2">
             <ShieldAlert className="h-5 w-5 text-cyan-300" />
-            <h3 className="font-display text-base font-semibold text-white">Prediction History &amp; Human Verification</h3>
+            <h3 className="font-display text-base font-semibold text-white">Forecasts</h3>
           </div>
           <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
             {predictions.slice(0, 14).map((p) => (

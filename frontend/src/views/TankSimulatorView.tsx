@@ -242,36 +242,31 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="glass-panel space-y-3 rounded-2xl p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-base font-bold text-white">
-                Time Left Before Empty
-              </h3>
-              <p className="text-xs text-slate-400">
-                Estimated runtime remaining for each tank and sump.
-              </p>
-            </div>
+            <h3 className="font-display text-base font-bold text-white">
+              Depletion
+            </h3>
             {depletionIntel?.soonest_empty_label && (
               <span className="rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 font-mono text-[11px] font-bold text-rose-200">
-                Soonest: {depletionIntel.soonest_empty_label}
+                {depletionIntel.soonest_empty_label}
               </span>
             )}
           </div>
           <div className="space-y-2.5 text-xs">
             {(depletionIntel?.tanks || []).map((dt: any) => (
               <div key={dt.tank_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-900/50 px-3.5 py-2.5">
-                <div>
-                  <p className="font-semibold text-white">{dt.name}</p>
-                  <p className="text-[11px] text-slate-400">
-                    {dt.zone} · Drawdown: {dt.drawdown_liters_per_hour} L/hr
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-white">{dt.name}</p>
+                  <p className="truncate text-[11px] text-slate-400">
+                    {dt.drawdown_liters_per_hour} L/h
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className={`font-mono text-sm font-bold ${
                     dt.urgency === "CRITICAL" ? "text-rose-300" : dt.urgency === "HIGH" ? "text-amber-300" : "text-emerald-300"
                   }`}>
                     {dt.time_remaining_label}
                   </p>
-                  <p className="font-mono text-[10px] text-slate-400">{dt.fill_percentage}% level</p>
+                  <p className="font-mono text-[10px] text-slate-400">{dt.fill_percentage}%</p>
                 </div>
               </div>
             ))}
@@ -280,18 +275,13 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
 
         <div className="glass-panel space-y-3 rounded-2xl p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-base font-bold text-white">
-                Zone Water Balance
-              </h3>
-              <p className="text-xs text-slate-400">
-                Checks if water is shared evenly across campus zones.
-              </p>
-            </div>
+            <h3 className="font-display text-base font-bold text-white">
+              Equity
+            </h3>
             <span className={`rounded-full px-3 py-1 font-mono text-xs font-bold ${
               (equityMonitor?.equity_score ?? 80) >= 75 ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-200"
             }`}>
-              Equity {equityMonitor?.equity_score ?? 0}/100
+              {equityMonitor?.equity_score ?? 0}/100
             </span>
           </div>
           <div className="space-y-2.5 text-xs">

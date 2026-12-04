@@ -95,17 +95,14 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Admin Approval Queue → Worker Notifications ({pendingDispatch.length} Pending · {dispatched.length} Dispatched)
+                Dispatch ({pendingDispatch.length} · {dispatched.length})
               </h3>
-              <p className="text-xs text-slate-400">
-                Full garbage bins &amp; water leakages require Admin/Owner approval before notifying Garbage Takers or Plumbing Repair staff with 3D block location.
-              </p>
             </div>
           </div>
 
           {pendingDispatch.length === 0 ? (
             <p className="rounded-xl border border-white/10 bg-black/25 p-3 text-xs text-slate-400">
-              No pending bin-full or leakage dispatch approvals right now.
+              Empty
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -124,15 +121,14 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold text-white">
                         {isLeak ? <Droplets className="h-3.5 w-3.5 text-rose-400" /> : <Recycle className="h-3.5 w-3.5 text-amber-300" />}
-                        {wn.notification_code} · TARGET: {wn.target_work_type.replace(/_/g, " ")}
+                        {wn.notification_code} · {isLeak ? "Plumbing" : "Garbage"}
                       </span>
                       <span className="rounded bg-black/40 px-2 py-0.5 font-mono text-[10px] text-amber-200">
-                        PENDING ADMIN
+                        Pending
                       </span>
                     </div>
-                    <h4 className="mt-1 font-display text-sm font-bold text-white">{wn.title}</h4>
-                    <p className="mt-0.5 text-slate-300">{wn.description}</p>
-                    <p className="mt-1 font-mono text-[10px] text-cyan-200">3D Block: {wn.block_id_3d} · Zone: {wn.zone}</p>
+                    <h4 className="mt-1 truncate font-display text-sm font-bold text-white">{wn.title}</h4>
+                    <p className="mt-1 truncate font-mono text-[10px] text-cyan-200">{wn.block_id_3d} · {wn.zone}</p>
 
                     {matchingWorkers.length > 0 && (
                       <select
@@ -142,7 +138,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                       >
                         {matchingWorkers.map((wk) => (
                           <option key={wk.email} value={wk.email}>
-                            Assign: {wk.full_name} ({wk.work_type})
+                            {wk.full_name}
                           </option>
                         ))}
                       </select>
@@ -162,7 +158,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                           }
                           className="flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 font-semibold text-sky-100"
                         >
-                          <MapPin className="h-3.5 w-3.5" /> 3D Place
+                          <MapPin className="h-3.5 w-3.5" /> 3D
                         </button>
                       )}
                       {onApproveWorkNotification && (
@@ -171,7 +167,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                           className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 font-bold text-slate-950"
                         >
                           <Send className="h-3.5 w-3.5" />
-                          {isLeak ? "Approve & Send to Repair Team" : "Approve & Notify Garbage Taker"}
+                          Approve
                         </button>
                       )}
                       {onRejectWorkNotification && (
@@ -219,11 +215,8 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     </span>
                   </div>
                   <h3 className="font-display text-base font-semibold text-white">{a.title}</h3>
-                  <p className="text-xs text-slate-300">{a.description}</p>
                   <p className="font-mono text-[11px] text-slate-400">
-                    Created: {new Date(a.created_at).toLocaleString()}
-                    {a.acknowledged_by ? ` · Ack by ${a.acknowledged_by}` : ""}
-                    {a.approved_by ? ` · Approved by ${a.approved_by}` : ""}
+                    {new Date(a.created_at).toLocaleTimeString()}
                   </p>
                 </div>
 
@@ -235,13 +228,13 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                         className="flex items-center gap-1 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 font-semibold text-cyan-200 hover:bg-cyan-500/25"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        Acknowledge
+                        Ack
                       </button>
                       <button
                         onClick={() => onAcknowledge(a.id, true)}
                         className="rounded-xl border border-slate-500/40 bg-slate-800/70 px-3 py-1.5 font-semibold text-slate-300 hover:bg-slate-700"
                       >
-                        Mark False Alarm
+                        False
                       </button>
                     </>
                   )}
@@ -251,7 +244,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                       className="flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-200 hover:bg-emerald-500/30"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Admin Approve Action
+                      Approve
                     </button>
                   )}
                 </div>

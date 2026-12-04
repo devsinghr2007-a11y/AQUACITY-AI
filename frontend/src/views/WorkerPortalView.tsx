@@ -133,16 +133,13 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
         <div className="space-y-3 xl:col-span-5">
           <div className="glass-panel rounded-2xl p-4">
             <h3 className="font-display text-base font-bold text-white">
-              Admin-Approved Notifications ({openTasks.length})
+              Tasks ({openTasks.length})
             </h3>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Only notifications explicitly approved by the SVCE Admin/Owner appear here. Click <strong>Show in 3D Block</strong> to inspect the exact site before repairing or emptying bins.
-            </p>
 
             <div className="mt-3 space-y-3">
               {openTasks.length === 0 ? (
                 <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-xs text-emerald-200">
-                  All Admin-approved tasks for your work type are currently cleared! Wait for new dispatches from Admin.
+                  All clear
                 </div>
               ) : (
                 openTasks.map((t) => {
@@ -169,20 +166,19 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
                           {t.notification_code} · {t.entity_id}
                         </span>
                         <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
-                          ADMIN APPROVED
+                          Approved
                         </span>
                       </div>
 
-                      <h4 className="mt-1.5 font-display text-sm font-bold text-white">{t.title}</h4>
-                      <p className="mt-1 text-slate-300">{t.description}</p>
-                      <p className="mt-1 font-mono text-[10px] text-cyan-200">
-                        Block: {t.block_id_3d} · Zone: {t.zone}
+                      <h4 className="mt-1.5 truncate font-display text-sm font-bold text-white">{t.title}</h4>
+                      <p className="mt-1 truncate font-mono text-[10px] text-cyan-200">
+                        {t.block_id_3d} · {t.zone}
                       </p>
 
                       <input
                         value={notes[t.id] || ""}
                         onChange={(e) => setNotes((p) => ({ ...p, [t.id]: e.target.value }))}
-                        placeholder={isLeak ? "Repair note (e.g., Replaced flange gasket)" : "Pickup note (e.g., Emptied wet bin to EV cart)"}
+                        placeholder="Note..."
                         className="mt-2 w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1.5 text-[11px] text-white"
                       />
 
@@ -193,7 +189,7 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
                           className="flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/20 px-2.5 py-1.5 font-semibold text-sky-100 hover:bg-sky-500/30"
                         >
                           <MapPin className="h-3.5 w-3.5" />
-                          Show in 3D Block
+                          3D
                         </button>
                         <button
                           type="button"
@@ -202,13 +198,7 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
                           className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50"
                         >
                           {isLeak ? <Wrench className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                          {busyId === t.id
-                            ? "Updating Twin..."
-                            : t.entity_type === "waste_bin"
-                            ? "Empty Bin & Complete"
-                            : isLeak
-                            ? "Mark Repaired & Seal Leak"
-                            : "Mark Cleaned & Done"}
+                          {busyId === t.id ? "Saving..." : "Done"}
                         </button>
                       </div>
                     </div>
