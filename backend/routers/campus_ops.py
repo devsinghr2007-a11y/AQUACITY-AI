@@ -13,7 +13,13 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
-from backend.services.otp_service import has_verified_otp, issue_otp, verify_otp_code
+from backend.services.otp_service import (
+    get_otp_gateway_status,
+    has_verified_otp,
+    issue_otp,
+    save_otp_gateway_config,
+    verify_otp_code,
+)
 from database.models import (
     Alert,
     AppUser,
@@ -445,6 +451,41 @@ def get_admin_login_stats(db: Session = Depends(get_db)):
             for l in logs[:25]
         ],
     }
+
+
+class OtpGatewayConfigRequest(BaseModel):
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: str = "587"
+    smtp_user: str = ""
+    smtp_password: str = ""
+    fast2sms_api_key: str = ""
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    otp_strict_live: bool = False
+
+
+@router.get("/admin/otp-config", response_model=dict)
+def read_otp_gateway_config():
+    return get_otp_gateway_status()
+
+
+@router.post("/admin/otp-config", response_model=dict)
+def update_otp_gateway_config(payload: OtpGatewayConfigRequest):
+    updates = {
+        "SMTP_HOST": payload.smtp_host,
+        "SMTP_PORT": payload.smtp_port,
+        "SMTP_USER": payload.smtp_user,
+        "SMTP_PASSWORD": payload.smtp_password,
+        "SMTP_FROM_EMAIL": payload.smtp_user,
+        "SMTP_USE_TLS": "true",
+        "FAST2SMS_API_KEY": payload.fast2sms_api_key,
+        "TWILIO_ACCOUNT_SID": payload.twilio_account_sid,
+        "TWILIO_AUTH_TOKEN": payload.twilio_auth_token,
+        "TWILIO_FROM_NUMBER": payload.twilio_from_number,
+        "OTP_STRICT_LIVE": "true" if payload.otp_strict_live else "false",
+    }
+    return save_otp_gateway_config(updates)
 
 
 @router.get("/auth/me", response_model=dict)

@@ -2,7 +2,10 @@ from fastapi.testclient import TestClient
 from backend.main import app
 
 
-def test_full_backend_flows():
+def test_full_backend_flows(monkeypatch):
+    monkeypatch.setenv("AQUACITY_TESTING", "1")
+    for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "FAST2SMS_API_KEY", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"):
+        monkeypatch.setenv(k, "")
     with TestClient(app) as client:
         # 1. System Health
         res = client.get("/api/system/health")

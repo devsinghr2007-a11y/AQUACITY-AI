@@ -54,6 +54,8 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
   const [mobileDemoOtp, setMobileDemoOtp] = useState<string | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
   const [mobileVerified, setMobileVerified] = useState(false);
+  const [emailSentReal, setEmailSentReal] = useState(false);
+  const [mobileSentReal, setMobileSentReal] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -85,10 +87,12 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
       const res = await api.sendOtp(target, channel, "REGISTER");
       if (channel === "EMAIL") {
         setEmailVerified(false);
+        setEmailSentReal(Boolean(res.sent_externally));
         setEmailNote(res.message);
         setEmailDemoOtp(res.demo_otp_preview || null);
       } else {
         setMobileVerified(false);
+        setMobileSentReal(Boolean(res.sent_externally));
         setMobileNote(res.message);
         setMobileDemoOtp(res.demo_otp_preview || null);
       }
@@ -510,14 +514,21 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                     </button>
                   </div>
                   {emailNote && (
-                    <p className="text-[11px] text-slate-300">
-                      {emailNote}{" "}
-                      {emailDemoOtp && (
-                        <span className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono font-bold text-amber-200">
-                          [OTP: {emailDemoOtp}]
-                        </span>
+                    <div className={`rounded-lg border p-2 text-[11px] ${
+                      emailSentReal
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-100"
+                    }`}>
+                      <p>{emailNote}</p>
+                      {!emailSentReal && emailDemoOtp && (
+                        <details className="mt-1 text-slate-300">
+                          <summary className="cursor-pointer font-semibold text-amber-200">
+                            Local Offline Testing Code (shown only until Gmail SMTP is configured)
+                          </summary>
+                          <p className="mt-1 font-mono font-bold text-white">Test OTP: {emailDemoOtp}</p>
+                        </details>
                       )}
-                    </p>
+                    </div>
                   )}
                   <div className="flex gap-2">
                     <input
@@ -567,14 +578,21 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                     </button>
                   </div>
                   {mobileNote && (
-                    <p className="text-[11px] text-slate-300">
-                      {mobileNote}{" "}
-                      {mobileDemoOtp && (
-                        <span className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono font-bold text-amber-200">
-                          [OTP: {mobileDemoOtp}]
-                        </span>
+                    <div className={`rounded-lg border p-2 text-[11px] ${
+                      mobileSentReal
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-100"
+                    }`}>
+                      <p>{mobileNote}</p>
+                      {!mobileSentReal && mobileDemoOtp && (
+                        <details className="mt-1 text-slate-300">
+                          <summary className="cursor-pointer font-semibold text-amber-200">
+                            Local Offline Testing Code (shown only until SMS API is configured)
+                          </summary>
+                          <p className="mt-1 font-mono font-bold text-white">Test OTP: {mobileDemoOtp}</p>
+                        </details>
                       )}
-                    </p>
+                    </div>
                   )}
                   <div className="flex gap-2">
                     <input

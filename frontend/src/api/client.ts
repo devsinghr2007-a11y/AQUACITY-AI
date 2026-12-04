@@ -240,6 +240,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getAdminLoginStats: () => request<Record<string, any>>("/api/admin/login-stats"),
+  getOtpGatewayConfig: () => request<Record<string, any>>("/api/admin/otp-config"),
+  saveOtpGatewayConfig: (payload: Record<string, any>) =>
+    request<Record<string, any>>("/api/admin/otp-config", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   getWaterDepletionIntelligence: () => request<Record<string, any>>("/api/water/depletion-intelligence"),
   getWaterEquityMonitor: () => request<Record<string, any>>("/api/water/equity-monitor"),
   getWasteOverflowPredictions: () => request<Record<string, any>>("/api/waste/overflow-predictions"),
