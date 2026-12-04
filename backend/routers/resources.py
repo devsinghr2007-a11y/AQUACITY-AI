@@ -40,6 +40,11 @@ class DemandSpikeRequest(BaseModel):
     reason: str = "Unexpected extra batch lab session"
 
 
+class ResourceCapacityRequest(BaseModel):
+    capacity: int = Field(ge=1, le=2000)
+    actor_role: str = "ADMIN"
+
+
 def _overlaps(s1: str, e1: str, s2: str, e2: str) -> bool:
     return s1 < e2 and s2 < e1
 
@@ -408,7 +413,7 @@ async def cancel_booking(booking_id: int, db: Session = Depends(get_db)):
 
 @router.post("/demand-spike", response_model=dict)
 def plan_demand_spike_reallocation(payload: DemandSpikeRequest, db: Session = Depends(get_db)):
-    """Requirement #3: Compute intelligent alternative rooms/equipment when unexpected demand spikes arise."""
+    """Compute alternative rooms/equipment when unexpected demand spikes arise."""
     alts = _find_free_alternatives(
         db,
         payload.resource_type.upper(),
@@ -423,3 +428,18 @@ def plan_demand_spike_reallocation(payload: DemandSpikeRequest, db: Session = De
         "reason": payload.reason,
         "recommended_alternatives": alts,
     }
+
+
+@router.patch("/{resource_id}/capacity", response_model=dict)
+async def update_resource_capacity(resource_id: str, payload: ResourceCapacityRequest, db: Session = Depends(get_db)):
+    """Allow Admin to update total number of seats in a classroom, lab, or auditorium."""
+    if payload.actor_role.strip().upper() != "ADMIN":
+        raise HTTPException(status_code=403, detail="Only Admin can update classroom/lab seat capacity.")
+    res = db.query(CampusResource).filter(CampusResource.id == resource_id).first()
+    if not res:
+        raise HTTPException(status_code=404, detail="Classroom or lab not found.")
+    res.capacity = payload.capacity
+    db.commit()
+    db.refresh(res)
+    await ws_hub.broadcast({"type": "resource_capacity_updated", "resource_id": res.id, "capacity": res.capacity})
+    return {"id": res.id, "name": res.name, "capacity": res.capacity}

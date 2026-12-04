@@ -6,14 +6,17 @@ import {
   GraduationCap,
   HardHat,
   Mail,
+  Moon,
   Phone,
-  ShieldCheck,
+  Sun,
   UserPlus,
 } from "lucide-react";
 import { api } from "../api/client";
 import type { AuthUser } from "../types/aquacity";
 
 interface PortalLandingViewProps {
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
   onAuthenticated: (user: AuthUser) => void;
 }
 
@@ -31,7 +34,11 @@ const STAFF_OCCUPATIONS = [
   { value: "EXAM_CELL_STAFF", label: "Exam & Academic Staff" },
 ];
 
-export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenticated }) => {
+export const PortalLandingView: React.FC<PortalLandingViewProps> = ({
+  theme,
+  onToggleTheme,
+  onAuthenticated,
+}) => {
   const [portal, setPortal] = useState<"STAFF" | "WORKER" | "STUDENT">("STAFF");
   const [mode, setMode] = useState<"LOGIN" | "REGISTER">("LOGIN");
 
@@ -181,48 +188,56 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
   };
 
   return (
-    <div className="cyber-grid-bg flex min-h-screen items-center justify-center p-6">
+    <div className="cyber-grid-bg relative flex min-h-screen items-center justify-center p-6">
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        className="glass-panel fixed right-5 top-5 flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-200"
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-sky-600" />}
+        {theme === "dark" ? "Light Mode" : "Dark Mode"}
+      </button>
+
       <div className="w-full max-w-4xl space-y-6">
-        {/* Clean Brand Header */}
         <div className="text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-500/10 px-3.5 py-1 text-xs font-medium text-sky-300">
             <Droplets className="h-3.5 w-3.5" />
-            AQUACITY AI · SVCE BENGALURU SMART CAMPUS
+            AQUACITY AI · SVCE BENGALURU
           </div>
-          <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
-            Campus Operations &amp; Resource Portal
+          <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-white">
+            SVCE Campus Portal
           </h1>
-          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
-            Sign in to your role-specific workspace — Department Staff Room &amp; Lab Booking, Verified Campus Worker 3D Dispatch, or Student Garbage &amp; Dust Reporting.
+          <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-400">
+            Sign in or create an account with your email OTP.
           </p>
         </div>
 
         <div className="glass-panel grid grid-cols-1 gap-6 rounded-3xl p-6 md:grid-cols-12 md:p-8">
-          {/* Left Role Picker Cards */}
+          {/* Role Picker */}
           <div className="space-y-3 md:col-span-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Select Campus Occupation
+              Choose Your Role
             </p>
 
             {[
               {
                 key: "STAFF" as const,
-                title: "Faculty / Dept. Staff",
-                desc: "Book classrooms, labs & equipment, detect room waste & resolve department conflicts.",
+                title: "Staff",
+                desc: "Book classrooms, labs, and equipment.",
                 icon: Briefcase,
                 accent: "border-sky-400/50 bg-sky-500/10 text-sky-200",
               },
               {
                 key: "WORKER" as const,
-                title: "Worker / Service Technician",
-                desc: "OTP-verified Garbage Takers & Plumbing Repair crews with Admin-approved 3D tasks.",
+                title: "Worker",
+                desc: "View assigned bin and leak repair tasks in 3D.",
                 icon: HardHat,
                 accent: "border-amber-400/50 bg-amber-500/10 text-amber-200",
               },
               {
                 key: "STUDENT" as const,
-                title: "Student Portal",
-                desc: "Report garbage bins, dust & sanitation issues via QR campus block tags.",
+                title: "Student",
+                desc: "Report garbage and dust issues.",
                 icon: GraduationCap,
                 accent: "border-emerald-400/50 bg-emerald-500/10 text-emerald-200",
               },
@@ -244,24 +259,10 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                     <Icon className="h-5 w-5" />
                     <span className="font-display text-sm font-bold text-white">{item.title}</span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{item.desc}</p>
+                  <p className="mt-1 text-xs text-slate-400">{item.desc}</p>
                 </button>
               );
             })}
-
-            <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-3 text-[11px] text-slate-400">
-              <div className="flex items-center gap-1.5 font-semibold text-slate-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Separate Admin Website
-              </div>
-              <p className="mt-1">
-                Campus Administrators access command telemetry at{" "}
-                <a href="/admin" className="font-mono text-sky-400 hover:underline">
-                  /admin
-                </a>
-                .
-              </p>
-            </div>
           </div>
 
           {/* Right Form Panel */}

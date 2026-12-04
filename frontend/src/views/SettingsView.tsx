@@ -79,9 +79,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-2xl font-bold text-white">Account &amp; System Diagnostics</h2>
+        <h2 className="font-display text-2xl font-bold text-white">Account &amp; Settings</h2>
         <p className="mt-1 text-sm text-slate-400">
-          Verified session identity, Gmail Email OTP delivery settings, MongoDB Compass sync, and simulation controls.
+          Manage your profile, Gmail OTP settings, and database sync.
         </p>
       </div>
 

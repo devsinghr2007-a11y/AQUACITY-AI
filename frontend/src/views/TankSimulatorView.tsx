@@ -86,9 +86,9 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">SVCE Water Management &amp; AI Leak Detective</h2>
+          <h2 className="font-display text-2xl font-bold text-white">Water Tanks, Depletion &amp; Equity</h2>
           <p className="text-sm text-slate-400">
-            Interactive 3D overhead &amp; underground tank hydraulics paired with indirect AI suspected-leakage diagnostics.
+            Check time left before tanks empty, zone balance, and pipe leaks.
           </p>
         </div>
         <ProvenanceBadge source={tank.data_source} />
@@ -244,10 +244,10 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Water Depletion Intelligence (Time Remaining)
+                Time Left Before Empty
               </h3>
               <p className="text-xs text-slate-400">
-                Estimates exact runtime remaining before each SVCE tank or underground sump runs empty.
+                Estimated runtime remaining for each tank and sump.
               </p>
             </div>
             {depletionIntel?.soonest_empty_label && (
@@ -282,10 +282,10 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Water Distribution Equity Monitor
+                Zone Water Balance
               </h3>
               <p className="text-xs text-slate-400">
-                Tracks how evenly available water reaches different campus blocks &amp; community zones.
+                Checks if water is shared evenly across campus zones.
               </p>
             </div>
             <span className={`rounded-full px-3 py-1 font-mono text-xs font-bold ${

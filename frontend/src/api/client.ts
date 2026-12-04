@@ -254,6 +254,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ occupancy_state }),
     }),
+  updateResourceCapacity: (resourceId: string, capacity: number, actor_role = "ADMIN") =>
+    request<{ id: string; name: string; capacity: number }>(`/api/resources/${resourceId}/capacity`, {
+      method: "PATCH",
+      body: JSON.stringify({ capacity, actor_role }),
+    }),
   planDemandSpike: (payload: {
     department: string;
     resource_type: string;

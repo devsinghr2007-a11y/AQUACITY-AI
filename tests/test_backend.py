@@ -155,6 +155,11 @@ def test_full_backend_flows(monkeypatch):
         assert r_spike.status_code == 200
         assert len(r_spike.json()["recommended_alternatives"]) >= 1
 
+        # Admin seat capacity update (and reject non-admin)
+        assert client.patch("/api/resources/RES-CLS-N204/capacity", json={"capacity": 80, "actor_role": "STAFF"}).status_code == 403
+        r_cap = client.patch("/api/resources/RES-CLS-N204/capacity", json={"capacity": 80, "actor_role": "ADMIN"})
+        assert r_cap.status_code == 200 and r_cap.json()["capacity"] == 80
+
         # 10b. Water Depletion Intelligence, Distribution Equity Monitor & Waste Overflow Prediction
         r_dep = client.get("/api/water/depletion-intelligence")
         assert r_dep.status_code == 200

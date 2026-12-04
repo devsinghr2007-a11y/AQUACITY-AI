@@ -218,6 +218,7 @@ export interface SystemHealth {
     healthy: boolean;
     postgres_configured: boolean;
     using_fallback: boolean;
+    mongodb?: Record<string, any>;
   };
   simulation: {
     running: boolean;

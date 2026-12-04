@@ -33,10 +33,10 @@ export const LoginStatsView: React.FC<LoginStatsViewProps> = ({ health }) => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            User Logins, Occupation Directory &amp; Database Telemetry
+            User Logins &amp; Occupations
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Tracks how many Staff, Workers (by exact trade occupation), Students, and Admins have logged in, plus live MongoDB Compass synchronization.
+            See who logged in and their campus occupation.
           </p>
         </div>
         <button

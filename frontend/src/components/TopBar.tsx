@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, Database, LogOut, Pause, Play, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { Bell, Database, LogOut, Moon, Pause, Play, RefreshCw, Sun, Wifi, WifiOff } from "lucide-react";
 import type { AuthUser, SystemHealth } from "../types/aquacity";
 
 interface TopBarProps {
@@ -8,6 +8,8 @@ interface TopBarProps {
   notificationCount: number;
   currentUser: AuthUser | null;
   isAdminSite: boolean;
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
   onLogout: () => void;
   onToggleNotifications: () => void;
   onToggleSimulation: () => void;
@@ -20,6 +22,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   notificationCount,
   currentUser,
   isAdminSite,
+  theme,
+  onToggleTheme,
   onLogout,
   onToggleNotifications,
   onToggleSimulation,
@@ -33,18 +37,27 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex flex-wrap items-center gap-3">
         <span className="inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-medium text-slate-200">
           <Database className="h-3.5 w-3.5 text-emerald-400" />
-          {health?.database.backend ?? "Connecting DB..."}
+          {health?.database.mongodb?.connected ? "MongoDB Live" : "Local DB"}
         </span>
         {currentUser && (
           <span className="hidden rounded-full border border-sky-400/25 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-200 md:inline">
-            {currentUser.name} · {(currentUser.occupation_type || currentUser.role).replace(/_/g, " ")}
+            {currentUser.name}
           </span>
         )}
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onToggleTheme}
+          title={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
+          className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-sky-400/40"
+        >
+          {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-300" /> : <Moon className="h-3.5 w-3.5 text-sky-600" />}
+          {theme === "dark" ? "Light" : "Dark"}
+        </button>
+
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] ${
+          className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] ${
             wsConnected
               ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
               : "border-amber-500/30 bg-amber-500/10 text-amber-300"
@@ -66,15 +79,15 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           onClick={onRefresh}
-          title="Refresh data"
-          className="rounded-xl border border-slate-700 bg-slate-800/70 p-2 text-slate-300 transition hover:border-sky-400/40 hover:text-white"
+          title="Refresh"
+          className="rounded-xl border border-slate-700 bg-slate-800/70 p-2 text-slate-300 transition hover:border-sky-400/40"
         >
           <RefreshCw className="h-4 w-4" />
         </button>
 
         <button
           onClick={onToggleNotifications}
-          className="relative rounded-xl border border-slate-700 bg-slate-800/70 p-2 text-slate-300 transition hover:border-sky-400/40 hover:text-white"
+          className="relative rounded-xl border border-slate-700 bg-slate-800/70 p-2 text-slate-300 transition hover:border-sky-400/40"
         >
           <Bell className="h-4 w-4" />
           {notificationCount > 0 && (

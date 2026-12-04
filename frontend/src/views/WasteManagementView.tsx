@@ -110,10 +110,10 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            Smart Waste Management, AI Sorting &amp; OR-Tools Routing
+            Waste Bins &amp; Overflow Priority
           </h2>
           <p className="text-sm text-slate-400">
-            Interactive 3D smart bins across General, Dry, Wet &amp; Recyclable streams, image waste sorting with manual correction, and Google OR-Tools multi-vehicle route optimization.
+            Track bin fill levels, overflow urgency, and pickup routes.
           </p>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
@@ -125,10 +125,10 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Overflow Risk Prediction &amp; Collection Urgency Queue
+                Overflow Risk &amp; Pickup Order
               </h3>
               <p className="text-xs text-slate-400">
-                Predicts hours remaining until each bin overflows and prioritizes collection by urgency.
+                Bins sorted by hours left before overflow.
               </p>
             </div>
             <span className="rounded-full bg-rose-500/20 px-3 py-1 font-mono text-xs font-bold text-rose-200">

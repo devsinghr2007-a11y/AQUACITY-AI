@@ -56,8 +56,30 @@ function getDefaultViewForRole(role: AuthUser["role"]): ViewKey {
 
 export function App() {
   const isAdminSite =
-    typeof window !== "undefined" && window.location.pathname.toLowerCase().startsWith("/admin");
+    typeof window !== "undefined" &&
+    (window.location.port === "5174" || window.location.pathname.toLowerCase().startsWith("/admin"));
   const storageKey = isAdminSite ? STORAGE_KEY_ADMIN : STORAGE_KEY_PORTAL;
+
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return localStorage.getItem("svce_aquacity_theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("light", theme === "light");
+    try {
+      localStorage.setItem("svce_aquacity_theme", theme);
+    } catch {
+      // ignore storage failure
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }, []);
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
     try {
@@ -362,10 +384,10 @@ export function App() {
   // /admin -> Dedicated Admin Login Gate & Admin Command Platform
   // /      -> Dedicated Staff / Worker / Student Campus Portal (No Switch Role!)
   if (isAdminSite && (!currentUser || currentUser.role !== "ADMIN")) {
-    return <AdminLoginGate onAuthenticated={handleAuthChange} />;
+    return <AdminLoginGate theme={theme} onToggleTheme={toggleTheme} onAuthenticated={handleAuthChange} />;
   }
   if (!isAdminSite && !currentUser) {
-    return <PortalLandingView onAuthenticated={handleAuthChange} />;
+    return <PortalLandingView theme={theme} onToggleTheme={toggleTheme} onAuthenticated={handleAuthChange} />;
   }
 
   const pendingDispatchCount = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL").length;
@@ -434,6 +456,8 @@ export function App() {
               notificationCount={notifHistory.length}
               currentUser={currentUser}
               isAdminSite={isAdminSite}
+              theme={theme}
+              onToggleTheme={toggleTheme}
               onLogout={() => handleAuthChange(null)}
               onToggleNotifications={() => setDrawerOpen(true)}
               onToggleSimulation={handleToggleSimulation}

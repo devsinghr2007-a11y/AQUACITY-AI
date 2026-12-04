@@ -59,6 +59,10 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
   const [spikeType, setSpikeType] = useState("LAB");
   const [spikeResult, setSpikeResult] = useState<Record<string, any> | null>(null);
 
+  // Admin seat capacity editor
+  const [seatEdits, setSeatEdits] = useState<Record<string, number>>({});
+  const [savingSeatsId, setSavingSeatsId] = useState<string | null>(null);
+
   const loadData = useCallback(async () => {
     const [resData, bData] = await Promise.all([
       api.getCampusResources(filterType === "ALL" ? undefined : filterType, selectedDate),
@@ -147,9 +151,24 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
       booking_date: selectedDate,
       start_time: startTime,
       end_time: endTime,
-      reason: "Unexpected extra batch / lab demand",
+      reason: "Extra batch / lab session",
     });
     setSpikeResult(res);
+  };
+
+  const handleSaveSeats = async (resourceId: string, currentCap: number) => {
+    const nextCap = Number(seatEdits[resourceId] ?? currentCap);
+    if (!Number.isFinite(nextCap) || nextCap < 1) return;
+    setSavingSeatsId(resourceId);
+    try {
+      const updated = await api.updateResourceCapacity(resourceId, nextCap, currentUser?.role || "ADMIN");
+      onNotify("Seats Updated", `${updated.name} now has ${updated.capacity} seats.`, "success");
+      await loadData();
+    } catch (err: any) {
+      onNotify("Update Failed", err.message || "Could not update seats", "critical");
+    } finally {
+      setSavingSeatsId(null);
+    }
   };
 
   return (
@@ -157,14 +176,11 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
       {/* Clean Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
-            STAFF RESOURCE PORTAL · PS 3.2 INTELLIGENCE
-          </span>
-          <h2 className="mt-2 font-display text-2xl font-bold text-white">
-            Classrooms, Labs &amp; Equipment Optimization
+          <h2 className="font-display text-2xl font-bold text-white">
+            Classrooms, Labs &amp; Equipment
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Department conflict prevention, booked-but-unused waste detection, and intelligent room reallocation.
+            Book rooms, spot unused slots, and swap rooms easily.
           </p>
         </div>
 
@@ -481,6 +497,29 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
                   <h4 className="mt-2 font-display text-sm font-bold text-white">{r.name}</h4>
                   <p className="mt-0.5 text-slate-400">{r.building_block} · {r.capacity} seats</p>
                   <p className="mt-1.5 text-slate-300">{r.equipment_specs}</p>
+                  {currentUser?.role === "ADMIN" && (
+                    <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/60 p-2">
+                      <span className="text-[11px] font-medium text-slate-400">Total Seats:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={2000}
+                        value={seatEdits[r.id] ?? r.capacity}
+                        onChange={(e) =>
+                          setSeatEdits((prev) => ({ ...prev, [r.id]: Number(e.target.value) }))
+                        }
+                        className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingSeatsId === r.id}
+                        onClick={() => handleSaveSeats(r.id, r.capacity)}
+                        className="ml-auto rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
+                      >
+                        {savingSeatsId === r.id ? "Saving..." : "Save Seats"}
+                      </button>
+                    </div>
+                  )}
                   <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5">
                     <span className={`font-mono ${r.utilization_pct < 38 ? "text-amber-300" : "text-sky-300"}`}>
                       {r.utilization_pct}% Load

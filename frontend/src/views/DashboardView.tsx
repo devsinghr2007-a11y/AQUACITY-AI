@@ -106,10 +106,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-white md:text-3xl">
-              SVCE AI Campus Control Centre
+              SVCE Campus Control Centre
             </h2>
-            <p className="mt-1 max-w-3xl text-sm text-slate-300">
-              Interactive 3D digital twin of Sri Venkateshwara College of Engineering, Bengaluru — inspect buildings, simulate overhead &amp; underground water tanks, track waste collection routes, and coordinate 7 Trust-Aware AI agents.
+            <p className="mt-1 max-w-2xl text-sm text-slate-400">
+              Monitor SVCE buildings, water levels, waste routes, and AI agents in 3D.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">

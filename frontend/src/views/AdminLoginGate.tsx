@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { ArrowLeft, KeyRound, ShieldCheck } from "lucide-react";
+import { KeyRound, Moon, ShieldCheck, Sun } from "lucide-react";
 import { api } from "../api/client";
 import type { AuthUser } from "../types/aquacity";
 
 interface AdminLoginGateProps {
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
   onAuthenticated: (admin: AuthUser) => void;
 }
 
-export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ onAuthenticated }) => {
+export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ theme, onToggleTheme, onAuthenticated }) => {
   const [email, setEmail] = useState("admin@svce.edu.in");
   const [password, setPassword] = useState("admin123");
   const [busy, setBusy] = useState(false);
@@ -20,7 +22,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ onAuthenticated 
     try {
       const res = await api.login(email, password, "ADMIN_WEBSITE");
       if (res.user.role !== "ADMIN") {
-        setError("Access denied: This dedicated portal (/admin) is exclusively for SVCE Campus Administrators.");
+        setError("Only Administrators can sign in here.");
         return;
       }
       onAuthenticated({
@@ -36,29 +38,38 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ onAuthenticated 
         access_token: res.access_token,
       });
     } catch (err: any) {
-      setError(err.message || "Admin authentication failed");
+      setError(err.message || "Admin login failed");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="cyber-grid-bg flex min-h-screen items-center justify-center p-6">
-      <div className="glass-panel w-full max-w-md space-y-6 rounded-3xl p-8">
+    <div className="cyber-grid-bg relative flex min-h-screen items-center justify-center p-6">
+      <button
+        type="button"
+        onClick={onToggleTheme}
+        className="glass-panel fixed right-5 top-5 flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-200"
+      >
+        {theme === "dark" ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-sky-600" />}
+        {theme === "dark" ? "Light Mode" : "Dark Mode"}
+      </button>
+
+      <div className="glass-panel w-full max-w-md space-y-5 rounded-3xl p-8">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/35 bg-sky-500/15">
             <ShieldCheck className="h-6 w-6 text-sky-300" />
           </div>
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-sky-400">
-              DEDICATED ADMIN WEBSITE · /admin
+              SVCE ADMIN WEBSITE
             </p>
-            <h1 className="font-display text-2xl font-bold text-white">AQUACITY Admin Command</h1>
+            <h1 className="font-display text-2xl font-bold text-white">Admin Sign In</h1>
           </div>
         </div>
 
-        <p className="text-xs leading-relaxed text-slate-400">
-          Authorized console for SVCE Bengaluru digital twin supervision, tank auto-shutoff alerts, worker dispatch approvals, water equity monitoring, and user occupation login telemetry.
+        <p className="text-xs text-slate-400">
+          Manage campus water, waste, classrooms, worker dispatch, and login records.
         </p>
 
         {error && (
@@ -69,7 +80,7 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ onAuthenticated 
 
         <form onSubmit={handleLogin} className="space-y-4 text-xs">
           <div>
-            <label className="mb-1.5 block font-medium text-slate-300">Administrator Email</label>
+            <label className="mb-1.5 block font-medium text-slate-300">Admin Email</label>
             <input
               type="email"
               required
@@ -94,16 +105,9 @@ export const AdminLoginGate: React.FC<AdminLoginGateProps> = ({ onAuthenticated 
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 py-3 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
           >
             <KeyRound className="h-4 w-4" />
-            {busy ? "Verifying Admin..." : "Enter Admin Command Center"}
+            {busy ? "Signing In..." : "Sign In"}
           </button>
         </form>
-
-        <div className="border-t border-slate-800 pt-4 text-center">
-          <a href="/" className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-sky-300">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Go to Staff / Worker / Student Portal (/)
-          </a>
-        </div>
       </div>
     </div>
   );
