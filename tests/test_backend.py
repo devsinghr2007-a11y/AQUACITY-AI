@@ -114,29 +114,62 @@ def test_full_backend_flows():
         assert r_auth.status_code == 200
         assert r_auth.json()["user"]["role"] == "ADMIN"
 
-        # 10. PS 3.2 Campus Resource Intelligence & Conflict-Free Booking
+        # 10. PS 3.2 Staff-Only Booking, Department Conflict, Waste Detection & Reallocation
         r_res = client.get("/api/resources")
         assert r_res.status_code == 200
         res_data = r_res.json()
         assert res_data["summary"]["total_resources"] >= 8
-        assert res_data["summary"]["underutilized_count"] >= 1
+        assert len(res_data["waste_detections"]) >= 1
+        assert len(res_data["reallocation_suggestions"]) >= 1
 
-        booking_payload = {
+        # Students cannot book rooms (403 Forbidden)
+        student_book = {
             "resource_id": "RES-CLS-N204",
             "booked_by_email": "student@svce.edu.in",
             "booked_by_name": "Test Student",
             "booked_by_role": "STUDENT",
             "department": "CSE",
-            "purpose": "PS 3.2 Smart Campus Hackathon Prep",
+            "purpose": "Student Unauthorized Booking Attempt",
             "booking_date": "2026-12-15",
             "start_time": "10:00",
             "end_time": "11:30",
             "attendees_count": 30,
         }
-        r_bk1 = client.post("/api/resources/bookings", json=booking_payload)
+        assert client.post("/api/resources/bookings", json=student_book).status_code == 403
+
+        # Staff booking + Department conflict identification
+        staff_book = {**student_book, "booked_by_email": "staff@svce.edu.in", "booked_by_name": "Dr. Kavitha S", "booked_by_role": "STAFF", "purpose": "CSE Compiler Lecture"}
+        r_bk1 = client.post("/api/resources/bookings", json=staff_book)
         assert r_bk1.status_code == 200
-        r_bk2 = client.post("/api/resources/bookings", json=booking_payload)
-        assert r_bk2.status_code == 409  # Conflict prevented
+        r_bk2 = client.post("/api/resources/bookings", json={**staff_book, "department": "ECE", "booked_by_email": "labstaff@svce.edu.in"})
+        assert r_bk2.status_code == 409
+        conflict_detail = r_bk2.json()["detail"]
+        assert "CSE Department" in conflict_detail["message"]
+        assert len(conflict_detail["alternatives"]) >= 1
+
+        # Demand spike intelligent reallocation
+        r_spike = client.post("/api/resources/demand-spike", json={"department": "ECE", "resource_type": "LAB", "required_seats": 35})
+        assert r_spike.status_code == 200
+        assert len(r_spike.json()["recommended_alternatives"]) >= 1
+
+        # 10b. Water Depletion Intelligence, Distribution Equity Monitor & Waste Overflow Prediction
+        r_dep = client.get("/api/water/depletion-intelligence")
+        assert r_dep.status_code == 200
+        assert len(r_dep.json()["tanks"]) == 4
+
+        r_eq = client.get("/api/water/equity-monitor")
+        assert r_eq.status_code == 200
+        assert "equity_score" in r_eq.json() and len(r_eq.json()["zones"]) == 4
+
+        r_ovf = client.get("/api/waste/overflow-predictions")
+        assert r_ovf.status_code == 200
+        assert len(r_ovf.json()["priority_queue"]) == 6
+
+        # 10c. Admin Login & Occupation Stats
+        r_lstats = client.get("/api/admin/login-stats")
+        assert r_lstats.status_code == 200
+        assert r_lstats.json()["total_logins"] >= 1
+        assert len(r_lstats.json()["occupation_breakdown"]) >= 1
 
         # 11. Email + Mobile OTP & Worker Signup
         test_worker_email = "pytest.worker@svce.edu.in"

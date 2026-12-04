@@ -26,6 +26,7 @@ from backend.routers import (
 )
 from backend.ws_hub import ws_hub
 from database.models import AgentExecution
+from database.mongo_store import sync_all_collections_to_mongo
 from database.seed import seed_database
 from database.session import SessionLocal, init_db
 from simulation.engine import simulation_engine
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
         seed_database(db)
         if db.query(AgentExecution).count() == 0:
             run_aquacity_agents(db, trigger="startup_bootstrap")
+        sync_all_collections_to_mongo(db)
     finally:
         db.close()
 

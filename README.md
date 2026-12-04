@@ -19,8 +19,8 @@ An interactive **3D Smart Campus Digital Twin & Multi-Agent Water and Waste Mana
    - Supports Aerial Drone, SVCE Photo, Isometric, Ground Level, Top Map, Building-Level Zoom, First-Person walk (`WASD`/Arrows + D-pad), Day/Night lighting, Weather simulation (`sunny`, `rain`, `overcast`), Live/Historical/Future timeline scrubbing, toggleable infrastructure layers, and an integrated Official SVCE 360° Virtual Tour view (`https://svcengg.edu.in/virtual-tour`).
 2. **AI Water Leak Detective (`GET /api/leak-detective/scan`)**
    - Compares inlet vs. outlet flow deltas and unexpected drop rates to flag *suspected* pipeline leaks (never claiming physical confirmation without inspection), animate red pipeline highlights/leak spray in 3D, and support Acknowledge / Investigate / Resolve admin actions.
-3. **Rainwater Harvesting Simulator (`POST /api/rainwater/simulate`)**
-   - Interactive 3D rainfall intensity, duration, and rooftop catchment simulation estimating harvested volume (`L`), potable savings (`INR`), and storage tank offset.
+3. **Water Depletion Intelligence & Distribution Equity Monitor (`backend/routers/water_intel.py`)**
+   - Estimates exact runtime remaining before any SVCE overhead tank or underground sump runs empty, monitors evenness of water distribution across all 4 community zones (Equity Score 0–100), and flags underserved vs. surplus zones.
 4. **Virtual 3D Water Tank Simulator**
    - Interactive controls for SVCE tanks (`TANK-01`..`TANK-04`) to adjust water levels, simulate leakages/overflows, and toggle inlet/outlet supply valves.
 5. **Smart Waste Management & OR-Tools Route Optimization (`POST /api/waste/optimize-route`)**
@@ -52,12 +52,15 @@ An interactive **3D Smart Campus Digital Twin & Multi-Agent Water and Waste Mana
 18. **AQUA ASSIST AI Chatbot (`POST /api/chat`)**
     - Context-aware assistant querying live simulated tanks, lowest tank, unavailable/stopped supply tanks, bins, rainwater yield, and sustainability metrics without fabricating readings.
 
-19. **PS 3.2 Campus Resource Intelligence & Booking (`backend/routers/resources.py`)**
-    - Solves educational resource underutilization, booking conflicts, and real-time visibility across SVCE Classrooms, AI/Civil/ECE Labs, 3D Printers/Flow Rigs, and Auditoriums, with conflict-prevention (`409 Conflict` + alternative room suggestions) and 3D Block Pinpointing.
-20. **Role-Scoped Auth, Email/Mobile OTP & Admin-Approved Worker Dispatch (`backend/routers/work_notifications.py`)**
-    - Separate portals for **Admin/Owner**, **Students** (strictly scoped to Garbage/Dust complaints & Classroom/Lab booking), and **Workers** (fill Name, Work Type, Mobile OTP + Email OTP delivered via SMTP when configured or local demo preview).
-    - **Tank & Sump Full Auto-Shutoff**: Overhead tanks and underground sump automatically stop inlet supply at 100% capacity and notify Admin.
-    - **Admin Approval Gate**: Full garbage bins (`BIN_FULL`) notify Garbage Takers and water leaks (`WATER_LEAK`) notify Repair Teams only after Admin approval, with interactive **3D Block Pinpoint** to empty bins or seal leaks on site.
+19. **PS 3.2 Staff Resource Intelligence, Waste Detection & Reallocation (`backend/routers/resources.py`)**
+    - Exclusively restricts classroom, lab, and equipment booking to verified **Staff** & **Admin** (`403` for students).
+    - Identifies booked-and-unused (no-show), underutilized (`<38%`), and oversized room occupancy waste.
+    - Displays exact conflicting **Department** bookings (`"already booked by the CSE Department"`) alongside one-click **Intelligent Reallocation** alternatives for conflicts, cancellations, and unexpected demand spikes.
+20. **Separate Websites, Occupation Login Telemetry & MongoDB Compass (`database/mongo_store.py`)**
+    - **Separate Entry Websites**: Campus User Portal (`/`) for **Staff**, **Workers** (OTP-verified occupation dispatch), and **Students** (strictly Garbage & Dust Complaints) with zero `"Switch Role"` button, separated from the dedicated Admin Command Website (`/admin`).
+    - **Admin Login & Occupation Telemetry (`GET /api/admin/login-stats`)**: Tracks login counts and occupation breakdown across Faculty/Staff, Lab Coordinators, Garbage Takers, Plumbers, Cleaners, Students, and Admins.
+    - **MongoDB Compass Live Sync**: Mirrors all operational collections live into MongoDB Compass (`mongodb://localhost:27017/`, database `aquacity_db`) using `pymongo`.
+    - **Waste Overflow Prediction (`GET /api/waste/overflow-predictions`)**: Predicts hours remaining to overflow per bin and prioritizes collection by urgency.
 
 ---
 
@@ -73,7 +76,8 @@ Copy `.env.example` to `.env`:
 Copy-Item .env.example .env
 ```
 Key variables:
-- `AQUACITY_AUTH_SECRET`: HMAC signing key for demo Admin/Student tokens (default in `.env.example`: `svce-aquacity-demo-secret-key`).
+- `MONGODB_URI`: MongoDB Compass connection string (`mongodb://localhost:27017/`, database `MONGODB_DB_NAME=aquacity_db`). Note: `localhost:5173` is the Vite web frontend port; MongoDB Server runs on port `27017`.
+- `AQUACITY_AUTH_SECRET`: HMAC signing key for demo Admin/Staff/Student/Worker tokens (default in `.env.example`: `svce-aquacity-demo-secret-key`).
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`: Optional SMTP credentials to send real 6-digit OTP verification emails during Worker/Student signup (uses transparent local simulation OTP preview when unset).
 - `DATABASE_URL`: PostgreSQL connection string (automatically falls back to local SQLite `aquacity.db` if omitted or unreachable).
 - `GEMINI_API_KEY`: Optional Gemini API key (agents run natively with deterministic/statistical logic when unset).
@@ -91,11 +95,14 @@ cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`.
+Open:
+- **Staff / Worker / Student Portal:** `http://localhost:5173/`
+- **Dedicated Admin Website:** `http://localhost:5173/admin`
 
 ### Demo Credentials
-- **Admin / Owner**: `admin@svce.edu.in` / `admin123`
-- **Student (Scoped to Complaints & Class Booking)**: `student@svce.edu.in` / `student123`
+- **Admin Website (`/admin`)**: `admin@svce.edu.in` / `admin123`
+- **Staff Portal (Classrooms, Labs, Waste Detection & Reallocation)**: `staff@svce.edu.in` / `staff123` (`CSE`) or `labstaff@svce.edu.in` / `staff123` (`ECE`)
+- **Student Portal (Garbage & Dust Complaints ONLY)**: `student@svce.edu.in` / `student123`
 - **Worker — Garbage Taker**: `garbage.worker@svce.edu.in` / `worker123`
 - **Worker — Plumbing & Leak Repair**: `repair.worker@svce.edu.in` / `worker123`
 - **Worker — Cleaning & Sanitation**: `cleaning.worker@svce.edu.in` / `worker123`

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { api, createLiveWebSocket } from "./api/client";
-import { AuthPortalModal } from "./components/AuthPortalModal";
 import { NotificationCenter } from "./components/NotificationCenter";
+import { PortalLandingView } from "./components/PortalLandingView";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import type {
@@ -24,6 +24,7 @@ import type {
   WorkNotificationItem,
   WorkerProfileItem,
 } from "./types/aquacity";
+import { AdminLoginGate } from "./views/AdminLoginGate";
 import { AlertsView } from "./views/AlertsView";
 import { AnalyticsView } from "./views/AnalyticsView";
 import { CampusResourcesView } from "./views/CampusResourcesView";
@@ -33,8 +34,8 @@ import { DashboardView } from "./views/DashboardView";
 import { DemandPredictionView } from "./views/DemandPredictionView";
 import { DigitalTwinView } from "./views/DigitalTwinView";
 import { EmergencyMapView } from "./views/EmergencyMapView";
+import { LoginStatsView } from "./views/LoginStatsView";
 import { MultiAgentView } from "./views/MultiAgentView";
-import { RainwaterView } from "./views/RainwaterView";
 import { ReportsView } from "./views/ReportsView";
 import { SettingsView } from "./views/SettingsView";
 import { SustainabilityView } from "./views/SustainabilityView";
@@ -43,8 +44,37 @@ import { WasteManagementView } from "./views/WasteManagementView";
 import { WhatIfSimulatorView } from "./views/WhatIfSimulatorView";
 import { WorkerPortalView } from "./views/WorkerPortalView";
 
+const STORAGE_KEY_ADMIN = "svce_aquacity_admin";
+const STORAGE_KEY_PORTAL = "svce_aquacity_portal_user";
+
+function getDefaultViewForRole(role: AuthUser["role"]): ViewKey {
+  if (role === "ADMIN") return "dashboard";
+  if (role === "STAFF") return "campus-resources";
+  if (role === "WORKER") return "worker-portal";
+  return "citizen-portal";
+}
+
 export function App() {
-  const [activeView, setActiveView] = useState<ViewKey>("dashboard");
+  const isAdminSite =
+    typeof window !== "undefined" && window.location.pathname.toLowerCase().startsWith("/admin");
+  const storageKey = isAdminSite ? STORAGE_KEY_ADMIN : STORAGE_KEY_PORTAL;
+
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as AuthUser;
+      if (isAdminSite && parsed.role !== "ADMIN") return null;
+      if (!isAdminSite && parsed.role === "ADMIN") return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  });
+
+  const [activeView, setActiveView] = useState<ViewKey>(() =>
+    currentUser ? getDefaultViewForRole(currentUser.role) : isAdminSite ? "dashboard" : "campus-resources"
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [health, setHealth] = useState<SystemHealth | null>(null);
@@ -66,38 +96,30 @@ export function App() {
   const [runningAgents, setRunningAgents] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
-    try {
-      const saved = localStorage.getItem("svce_aquacity_user");
-      return saved ? (JSON.parse(saved) as AuthUser) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authInitialPortal, setAuthInitialPortal] = useState<"ADMIN" | "STUDENT" | "WORKER">("WORKER");
 
   const [toasts, setToasts] = useState<AppNotification[]>([]);
   const [notifHistory, setNotifHistory] = useState<AppNotification[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const handleAuthChange = useCallback((user: AuthUser | null) => {
-    setCurrentUser(user);
-    if (user) {
-      localStorage.setItem("svce_aquacity_user", JSON.stringify(user));
-      if (user.role === "STUDENT") setActiveView("campus-resources");
-      else if (user.role === "WORKER") setActiveView("worker-portal");
-      else setActiveView("dashboard");
-    } else {
-      localStorage.removeItem("svce_aquacity_user");
-      setActiveView("dashboard");
-    }
-  }, []);
+  const handleAuthChange = useCallback(
+    (user: AuthUser | null) => {
+      setCurrentUser(user);
+      if (user) {
+        localStorage.setItem(storageKey, JSON.stringify(user));
+        setActiveView(getDefaultViewForRole(user.role));
+      } else {
+        localStorage.removeItem(storageKey);
+      }
+    },
+    [storageKey]
+  );
 
-  // Enforce strict view scoping whenever logged in as STUDENT or WORKER
+  // Enforce strict role-scoped routes
   useEffect(() => {
     if (!currentUser) return;
-    if (currentUser.role === "STUDENT" && !["campus-resources", "citizen-portal"].includes(activeView)) {
+    if (currentUser.role === "STUDENT" && activeView !== "citizen-portal") {
+      setActiveView("citizen-portal");
+    } else if (currentUser.role === "STAFF" && !["campus-resources", "digital-twin"].includes(activeView)) {
       setActiveView("campus-resources");
     } else if (currentUser.role === "WORKER" && !["worker-portal", "settings"].includes(activeView)) {
       setActiveView("worker-portal");
@@ -235,7 +257,7 @@ export function App() {
 
   const handleDecideApproval = async (id: number, decision: "APPROVED" | "REJECTED", note: string) => {
     try {
-      const res = await api.decideApproval(id, decision, "Chief City Administrator", note);
+      const res = await api.decideApproval(id, decision, currentUser?.name || "SVCE Facilities Admin", note);
       pushNotification(`Action ${decision}`, res.execution_note, decision === "APPROVED" ? "success" : "warning");
       await refreshAll();
     } catch (err: any) {
@@ -245,7 +267,7 @@ export function App() {
 
   const handleVerifyPrediction = async (id: number, outcome: string, accuracy: number) => {
     try {
-      await api.verifyPrediction(id, "Chief Operator", outcome, accuracy);
+      await api.verifyPrediction(id, currentUser?.name || "SVCE Operator", outcome, accuracy);
       pushNotification("Prediction Verified", `Recorded outcome: ${outcome}`, "success");
       await refreshAll();
     } catch (err: any) {
@@ -255,7 +277,7 @@ export function App() {
 
   const handleAcknowledgeAlert = async (id: number, falseAlarm = false) => {
     try {
-      await api.acknowledgeAlert(id, "Admin Operator", falseAlarm);
+      await api.acknowledgeAlert(id, currentUser?.name || "Admin Operator", falseAlarm);
       pushNotification("Alert Updated", falseAlarm ? "Flagged as False Alarm." : "Alert acknowledged.", "info");
       await refreshAll();
     } catch (err: any) {
@@ -265,7 +287,7 @@ export function App() {
 
   const handleApproveAlert = async (id: number) => {
     try {
-      await api.approveAlert(id, "Chief City Administrator");
+      await api.approveAlert(id, currentUser?.name || "SVCE Facilities Admin");
       pushNotification("Alert Action Approved", "Remediation approved & alert resolved.", "success");
       await refreshAll();
     } catch (err: any) {
@@ -303,23 +325,21 @@ export function App() {
 
   const handleLocateIn3D = (target: FocusTarget3D) => {
     setFocusTarget(target);
-    if (!currentUser || currentUser.role === "ADMIN") {
+    if (currentUser?.role === "ADMIN" || currentUser?.role === "STAFF") {
       setActiveView("digital-twin");
-    } else if (currentUser.role === "STUDENT") {
-      pushNotification("SVCE 3D Block Reference", `Located: ${target.label}`, "info");
     }
   };
 
   const handleSubmitComplaint = async (fd: FormData) => {
     const created = await api.submitComplaint(fd);
-    pushNotification("Citizen Report Received", `Tracking Code: ${created.tracking_code}`, "info");
+    pushNotification("Report Submitted", `Tracking Code: ${created.tracking_code}`, "info");
     await refreshAll();
     return created;
   };
 
   const handleVerifyComplaint = async (id: number, status: string, notes: string, assignedTeam?: string) => {
     try {
-      const updated = await api.verifyComplaint(id, status, currentUser?.name || "Municipal Inspector", notes, assignedTeam);
+      const updated = await api.verifyComplaint(id, status, currentUser?.name || "Facilities Inspector", notes, assignedTeam);
       pushNotification("Complaint Updated", `${updated.tracking_code} marked ${updated.status}`, "success");
       await refreshAll();
     } catch (err: any) {
@@ -338,6 +358,16 @@ export function App() {
     }
   };
 
+  // Dedicated Website Separation (#11):
+  // /admin -> Dedicated Admin Login Gate & Admin Command Platform
+  // /      -> Dedicated Staff / Worker / Student Campus Portal (No Switch Role!)
+  if (isAdminSite && (!currentUser || currentUser.role !== "ADMIN")) {
+    return <AdminLoginGate onAuthenticated={handleAuthChange} />;
+  }
+  if (!isAdminSite && !currentUser) {
+    return <PortalLandingView onAuthenticated={handleAuthChange} />;
+  }
+
   const pendingDispatchCount = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL").length;
   const workerTaskCount =
     currentUser?.role === "WORKER"
@@ -352,10 +382,10 @@ export function App() {
       : 0;
 
   return (
-    <div className="cyber-grid-bg flex min-h-screen gap-4 p-3 md:p-5">
+    <div className="cyber-grid-bg flex min-h-screen gap-5 p-4 md:p-6">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block">
-        <div className="sticky top-5 h-[calc(100vh-2.5rem)]">
+        <div className="sticky top-6 h-[calc(100vh-3rem)]">
           <Sidebar
             activeView={activeView}
             onSelect={setActiveView}
@@ -364,10 +394,6 @@ export function App() {
             pendingDispatches={pendingDispatchCount}
             workerTaskCount={workerTaskCount}
             currentUser={currentUser}
-            onOpenAuth={() => {
-              setAuthInitialPortal("WORKER");
-              setAuthModalOpen(true);
-            }}
           />
         </div>
       </div>
@@ -387,18 +413,13 @@ export function App() {
               pendingDispatches={pendingDispatchCount}
               workerTaskCount={workerTaskCount}
               currentUser={currentUser}
-              onOpenAuth={() => {
-                setMobileMenuOpen(false);
-                setAuthInitialPortal("WORKER");
-                setAuthModalOpen(true);
-              }}
             />
           </div>
         </div>
       )}
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="flex items-center gap-2 lg:block">
           <button
             onClick={() => setMobileMenuOpen(true)}
@@ -412,10 +433,7 @@ export function App() {
               wsConnected={wsConnected}
               notificationCount={notifHistory.length}
               currentUser={currentUser}
-              onOpenAuth={(portal) => {
-                setAuthInitialPortal(portal || "WORKER");
-                setAuthModalOpen(true);
-              }}
+              isAdminSite={isAdminSite}
               onLogout={() => handleAuthChange(null)}
               onToggleNotifications={() => setDrawerOpen(true)}
               onToggleSimulation={handleToggleSimulation}
@@ -426,12 +444,12 @@ export function App() {
 
         {apiError && (
           <div className="rounded-xl border border-rose-500/40 bg-rose-950/60 px-4 py-2.5 text-xs text-rose-200">
-            Backend Connection Warning: {apiError} (Ensure FastAPI server is running on port 8000.)
+            Backend Connection Warning: {apiError}
           </div>
         )}
 
-        <main className="flex-1 pb-6">
-          {activeView === "dashboard" && (
+        <main className="flex-1 pb-8">
+          {activeView === "dashboard" && currentUser?.role === "ADMIN" && (
             <DashboardView
               health={health}
               tanks={tanks}
@@ -448,7 +466,7 @@ export function App() {
               busyAction={busyAction}
             />
           )}
-          {activeView === "digital-twin" && (
+          {activeView === "digital-twin" && (currentUser?.role === "ADMIN" || currentUser?.role === "STAFF") && (
             <DigitalTwinView
               tanks={tanks}
               bins={bins}
@@ -461,7 +479,7 @@ export function App() {
               busyAction={busyAction}
             />
           )}
-          {activeView === "campus-resources" && (
+          {activeView === "campus-resources" && (currentUser?.role === "ADMIN" || currentUser?.role === "STAFF") && (
             <CampusResourcesView
               currentUser={currentUser}
               onLocateIn3D={handleLocateIn3D}
@@ -478,7 +496,7 @@ export function App() {
               onNotify={pushNotification}
             />
           )}
-          {activeView === "tank-simulator" && (
+          {activeView === "tank-simulator" && currentUser?.role === "ADMIN" && (
             <TankSimulatorView
               tanks={tanks}
               selectedTankId={selectedTankId}
@@ -487,7 +505,7 @@ export function App() {
               busyAction={busyAction}
             />
           )}
-          {activeView === "waste-management" && (
+          {activeView === "waste-management" && currentUser?.role === "ADMIN" && (
             <WasteManagementView
               bins={bins}
               history={wasteHistory}
@@ -495,10 +513,9 @@ export function App() {
               onCollect={handleCollectBin}
             />
           )}
-          {activeView === "rainwater" && <RainwaterView />}
-          {activeView === "ai-predictions" && <DemandPredictionView />}
-          {activeView === "what-if" && <WhatIfSimulatorView tanks={tanks} />}
-          {activeView === "multi-agent" && (
+          {activeView === "ai-predictions" && currentUser?.role === "ADMIN" && <DemandPredictionView />}
+          {activeView === "what-if" && currentUser?.role === "ADMIN" && <WhatIfSimulatorView tanks={tanks} />}
+          {activeView === "multi-agent" && currentUser?.role === "ADMIN" && (
             <MultiAgentView
               executions={executions}
               approvals={approvals}
@@ -509,9 +526,9 @@ export function App() {
               runningAgents={runningAgents}
             />
           )}
-          {activeView === "emergency-map" && <EmergencyMapView />}
-          {activeView === "chatbot" && <ChatbotView />}
-          {activeView === "citizen-portal" && (
+          {activeView === "emergency-map" && currentUser?.role === "ADMIN" && <EmergencyMapView />}
+          {activeView === "chatbot" && currentUser?.role === "ADMIN" && <ChatbotView />}
+          {activeView === "citizen-portal" && (currentUser?.role === "ADMIN" || currentUser?.role === "STUDENT") && (
             <CitizenPortalView
               complaints={complaints}
               currentUser={currentUser}
@@ -519,11 +536,12 @@ export function App() {
               onVerifyComplaint={handleVerifyComplaint}
             />
           )}
-          {activeView === "sustainability" && <SustainabilityView />}
-          {activeView === "reports" && (
+          {activeView === "login-stats" && currentUser?.role === "ADMIN" && <LoginStatsView health={health} />}
+          {activeView === "sustainability" && currentUser?.role === "ADMIN" && <SustainabilityView />}
+          {activeView === "reports" && currentUser?.role === "ADMIN" && (
             <ReportsView health={health} tanks={tanks} bins={bins} predictions={predictions} />
           )}
-          {activeView === "alerts" && (
+          {activeView === "alerts" && currentUser?.role === "ADMIN" && (
             <AlertsView
               alerts={alerts}
               workNotifications={workNotifications}
@@ -535,28 +553,17 @@ export function App() {
               onInspect3D={handleLocateIn3D}
             />
           )}
-          {activeView === "analytics" && <AnalyticsView analytics={analytics} />}
-          {activeView === "settings" && (
+          {activeView === "analytics" && currentUser?.role === "ADMIN" && <AnalyticsView analytics={analytics} />}
+          {activeView === "settings" && (currentUser?.role === "ADMIN" || currentUser?.role === "WORKER") && (
             <SettingsView
               health={health}
               currentUser={currentUser}
               onAuthChange={handleAuthChange}
-              onOpenAuthModal={(portal) => {
-                setAuthInitialPortal(portal || "WORKER");
-                setAuthModalOpen(true);
-              }}
               onRefresh={refreshAll}
             />
           )}
         </main>
       </div>
-
-      <AuthPortalModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={handleAuthChange}
-        initialPortal={authInitialPortal}
-      />
 
       <NotificationCenter
         toasts={toasts}

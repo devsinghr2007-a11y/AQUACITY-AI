@@ -5,13 +5,13 @@ export type ViewKey =
   | "waste-management"
   | "campus-resources"
   | "worker-portal"
-  | "rainwater"
   | "ai-predictions"
   | "what-if"
   | "multi-agent"
   | "emergency-map"
   | "citizen-portal"
   | "sustainability"
+  | "login-stats"
   | "reports"
   | "settings"
   | "chatbot"
@@ -298,8 +298,9 @@ export interface AppNotification {
 
 export interface AuthUser {
   email: string;
-  role: "ADMIN" | "STUDENT" | "WORKER";
+  role: "ADMIN" | "STAFF" | "WORKER" | "STUDENT";
   work_type?: "GARBAGE_TAKER" | "PLUMBER_REPAIR" | "CLEANING_SANITATION" | "CAMPUS_MAINTENANCE" | "NONE";
+  occupation_type?: string;
   name: string;
   mobile_number?: string;
   department?: string;
@@ -346,6 +347,7 @@ export interface ResourceBookingItem {
   start_time: string;
   end_time: string;
   attendees_count: number;
+  occupancy_state?: string;
   status: string;
   created_at: string;
 }

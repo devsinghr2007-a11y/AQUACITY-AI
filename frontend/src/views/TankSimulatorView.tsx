@@ -50,13 +50,21 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
   busyAction,
 }) => {
   const [leakReport, setLeakReport] = useState<Record<string, any> | null>(null);
+  const [depletionIntel, setDepletionIntel] = useState<Record<string, any> | null>(null);
+  const [equityMonitor, setEquityMonitor] = useState<Record<string, any> | null>(null);
   const [scanning, setScanning] = useState(false);
 
   const runLeakScan = useCallback(async () => {
     setScanning(true);
     try {
-      const data = await api.scanLeaks();
-      setLeakReport(data);
+      const [leakData, depData, eqData] = await Promise.all([
+        api.scanLeaks(),
+        api.getWaterDepletionIntelligence().catch(() => null),
+        api.getWaterEquityMonitor().catch(() => null),
+      ]);
+      setLeakReport(leakData);
+      if (depData) setDepletionIntel(depData);
+      if (eqData) setEquityMonitor(eqData);
     } finally {
       setScanning(false);
     }
@@ -227,6 +235,94 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
               })}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* REQUIREMENTS #4 & #7: WATER DEPLETION INTELLIGENCE + WATER DISTRIBUTION EQUITY MONITOR */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="glass-panel space-y-3 rounded-2xl p-5 lg:col-span-6">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold text-white">
+                Water Depletion Intelligence (Time Remaining)
+              </h3>
+              <p className="text-xs text-slate-400">
+                Estimates exact runtime remaining before each SVCE tank or underground sump runs empty.
+              </p>
+            </div>
+            {depletionIntel?.soonest_empty_label && (
+              <span className="rounded-full border border-rose-400/35 bg-rose-500/15 px-3 py-1 font-mono text-[11px] font-bold text-rose-200">
+                Soonest: {depletionIntel.soonest_empty_label}
+              </span>
+            )}
+          </div>
+          <div className="space-y-2.5 text-xs">
+            {(depletionIntel?.tanks || []).map((dt: any) => (
+              <div key={dt.tank_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-900/50 px-3.5 py-2.5">
+                <div>
+                  <p className="font-semibold text-white">{dt.name}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {dt.zone} · Drawdown: {dt.drawdown_liters_per_hour} L/hr
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className={`font-mono text-sm font-bold ${
+                    dt.urgency === "CRITICAL" ? "text-rose-300" : dt.urgency === "HIGH" ? "text-amber-300" : "text-emerald-300"
+                  }`}>
+                    {dt.time_remaining_label}
+                  </p>
+                  <p className="font-mono text-[10px] text-slate-400">{dt.fill_percentage}% level</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="glass-panel space-y-3 rounded-2xl p-5 lg:col-span-6">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold text-white">
+                Water Distribution Equity Monitor
+              </h3>
+              <p className="text-xs text-slate-400">
+                Tracks how evenly available water reaches different campus blocks &amp; community zones.
+              </p>
+            </div>
+            <span className={`rounded-full px-3 py-1 font-mono text-xs font-bold ${
+              (equityMonitor?.equity_score ?? 80) >= 75 ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-200"
+            }`}>
+              Equity {equityMonitor?.equity_score ?? 0}/100
+            </span>
+          </div>
+          <div className="space-y-2.5 text-xs">
+            {(equityMonitor?.zones || []).map((z: any) => (
+              <div key={z.zone} className="rounded-xl border border-slate-700/60 bg-slate-900/50 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-white">{z.zone}</span>
+                  <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    z.equity_status === "UNDERSERVED"
+                      ? "bg-rose-500/20 text-rose-300"
+                      : z.equity_status === "SURPLUS"
+                      ? "bg-sky-500/20 text-sky-300"
+                      : "bg-emerald-500/20 text-emerald-300"
+                  }`}>
+                    {z.equity_status} ({z.liters_per_capita} L/person)
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className={`h-full ${z.equity_status === "UNDERSERVED" ? "bg-rose-500" : "bg-sky-400"}`}
+                    style={{ width: `${Math.min(100, z.fill_percentage)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          {equityMonitor?.rebalance_recommendation && (
+            <p className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-2.5 text-xs text-sky-200">
+              {equityMonitor.rebalance_recommendation}
+            </p>
+          )}
         </div>
       </div>
 

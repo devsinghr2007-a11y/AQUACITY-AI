@@ -243,8 +243,9 @@ class AppUser(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    role: Mapped[str] = mapped_column(String(24), nullable=False)  # ADMIN | STUDENT | WORKER
+    role: Mapped[str] = mapped_column(String(24), nullable=False)  # ADMIN | STAFF | WORKER | STUDENT
     work_type: Mapped[str] = mapped_column(String(48), default="NONE")  # GARBAGE_TAKER | PLUMBER_REPAIR | CLEANING_SANITATION | CAMPUS_MAINTENANCE | NONE
+    occupation_type: Mapped[str] = mapped_column(String(64), default="GENERAL")  # FACULTY_STAFF | LAB_COORDINATOR | GARBAGE_TAKER | PLUMBER_REPAIR | CLEANING_SANITATION | STUDENT | FACILITIES_ADMIN
     mobile_number: Mapped[str] = mapped_column(String(32), default="")
     department: Mapped[str] = mapped_column(String(80), default="General")
     password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -297,13 +298,14 @@ class ResourceBooking(Base):
     resource_name: Mapped[str] = mapped_column(String(160), nullable=False)
     booked_by_email: Mapped[str] = mapped_column(String(160), nullable=False)
     booked_by_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    booked_by_role: Mapped[str] = mapped_column(String(24), default="STUDENT")
+    booked_by_role: Mapped[str] = mapped_column(String(24), default="STAFF")
     department: Mapped[str] = mapped_column(String(80), default="CSE")
     purpose: Mapped[str] = mapped_column(String(200), nullable=False)
     booking_date: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # YYYY-MM-DD
     start_time: Mapped[str] = mapped_column(String(8), nullable=False)  # HH:MM
     end_time: Mapped[str] = mapped_column(String(8), nullable=False)  # HH:MM
     attendees_count: Mapped[int] = mapped_column(Integer, default=40)
+    occupancy_state: Mapped[str] = mapped_column(String(32), default="SCHEDULED")  # SCHEDULED | ACTIVE_IN_USE | UNUSED_NO_SHOW | UNNECESSARILY_OCCUPIED
     status: Mapped[str] = mapped_column(String(24), default="CONFIRMED")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -337,3 +339,17 @@ class WorkNotification(Base):
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginSessionLog(Base):
+    __tablename__ = "login_session_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_email: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    occupation_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    department: Mapped[str] = mapped_column(String(80), default="General")
+    mobile_number: Mapped[str] = mapped_column(String(32), default="")
+    portal_origin: Mapped[str] = mapped_column(String(32), default="CAMPUS_PORTAL")
+    logged_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

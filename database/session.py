@@ -51,6 +51,9 @@ def _create_resilient_engine():
 engine, ACTIVE_DB_BACKEND, ACTIVE_DB_URL = _create_resilient_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+from database.mongo_store import install_mongo_commit_hooks, mongo_status  # noqa: E402
+install_mongo_commit_hooks(SessionLocal)
+
 
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
@@ -71,6 +74,8 @@ def init_db() -> None:
             "ALTER TABLE citizen_complaints ADD COLUMN qr_location_code VARCHAR(64)",
             "ALTER TABLE citizen_complaints ADD COLUMN assigned_team VARCHAR(96)",
             "ALTER TABLE water_tanks ADD COLUMN auto_shutoff_triggered BOOLEAN DEFAULT 0",
+            "ALTER TABLE app_users ADD COLUMN occupation_type VARCHAR(64) DEFAULT 'GENERAL'",
+            "ALTER TABLE resource_bookings ADD COLUMN occupancy_state VARCHAR(32) DEFAULT 'SCHEDULED'",
         ):
             try:
                 conn.execute(text(ddl))
@@ -86,9 +91,16 @@ def db_status() -> dict:
         healthy = True
     except Exception:
         healthy = False
+    mstat = mongo_status()
+    backend_label = (
+        f"MongoDB Compass ({mstat['database']}) + {ACTIVE_DB_BACKEND.split('(')[0].strip()}"
+        if mstat.get("connected")
+        else ACTIVE_DB_BACKEND
+    )
     return {
-        "backend": ACTIVE_DB_BACKEND,
+        "backend": backend_label,
         "healthy": healthy,
         "postgres_configured": os.getenv("DATABASE_URL", DEFAULT_PG_URL).startswith("postgresql"),
-        "using_fallback": "SQLite" in ACTIVE_DB_BACKEND,
+        "using_fallback": ACTIVE_DB_URL.startswith("sqlite"),
+        "mongodb": mstat,
     }

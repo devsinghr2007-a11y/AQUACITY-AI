@@ -13,6 +13,7 @@ from database.models import (
     CampusResource,
     CitizenComplaint,
     GreenChampion,
+    LoginSessionLog,
     Prediction,
     ResourceBooking,
     TelemetryRecord,
@@ -21,6 +22,7 @@ from database.models import (
     WaterTank,
     WorkNotification,
 )
+from database.mongo_store import sync_all_collections_to_mongo
 
 def _hash_pw(password: str) -> str:
     return hashlib.sha256(f"svce-aquacity:{password}".encode("utf-8")).hexdigest()
@@ -402,16 +404,43 @@ def seed_database(db: Session, force: bool = False) -> dict:
 
     db.commit()
 
-    # Seed verified demo accounts (Admin, Student, Workers)
+    # Seed verified demo accounts (Admin, Staff, Student, Workers)
     demo_accounts = [
         AppUser(
             email="admin@svce.edu.in",
             full_name="SVCE Chief Facilities Admin",
             role="ADMIN",
             work_type="NONE",
+            occupation_type="FACILITIES_ADMIN",
             mobile_number="+919845011001",
             department="Facilities & Infrastructure",
             password_hash=_hash_pw("admin123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="staff@svce.edu.in",
+            full_name="Dr. Kavitha S (Dept. of CSE)",
+            role="STAFF",
+            work_type="NONE",
+            occupation_type="FACULTY_STAFF",
+            mobile_number="+919845011010",
+            department="CSE",
+            password_hash=_hash_pw("staff123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="labstaff@svce.edu.in",
+            full_name="Prof. Arvind Rao (ECE Lab Coordinator)",
+            role="STAFF",
+            work_type="NONE",
+            occupation_type="LAB_COORDINATOR",
+            mobile_number="+919845011011",
+            department="ECE",
+            password_hash=_hash_pw("staff123"),
             email_verified=True,
             mobile_verified=True,
             admin_approved=True,
@@ -421,6 +450,7 @@ def seed_database(db: Session, force: bool = False) -> dict:
             full_name="Aarav Mehta (1VE23CS004)",
             role="STUDENT",
             work_type="NONE",
+            occupation_type="STUDENT",
             mobile_number="+919845011002",
             department="CSE",
             password_hash=_hash_pw("student123"),
@@ -433,6 +463,7 @@ def seed_database(db: Session, force: bool = False) -> dict:
             full_name="Ramesh Kumar (EV Sanitation)",
             role="WORKER",
             work_type="GARBAGE_TAKER",
+            occupation_type="GARBAGE_TAKER",
             mobile_number="+919845022001",
             department="Campus Waste & Sanitation",
             password_hash=_hash_pw("worker123"),
@@ -445,6 +476,7 @@ def seed_database(db: Session, force: bool = False) -> dict:
             full_name="Suresh Gowda (Plumbing & Pipe Repair)",
             role="WORKER",
             work_type="PLUMBER_REPAIR",
+            occupation_type="PLUMBER_REPAIR",
             mobile_number="+919845022002",
             department="Water & Pipeline Maintenance",
             password_hash=_hash_pw("worker123"),
@@ -457,6 +489,7 @@ def seed_database(db: Session, force: bool = False) -> dict:
             full_name="Lakshmi Devi (Campus Dust & Cleaning)",
             role="WORKER",
             work_type="CLEANING_SANITATION",
+            occupation_type="CLEANING_SANITATION",
             mobile_number="+919845022003",
             department="Campus Hygiene & Dust Control",
             password_hash=_hash_pw("worker123"),
@@ -466,8 +499,11 @@ def seed_database(db: Session, force: bool = False) -> dict:
         ),
     ]
     for acc in demo_accounts:
-        if not db.query(AppUser).filter(AppUser.email == acc.email).first():
+        existing_u = db.query(AppUser).filter(AppUser.email == acc.email).first()
+        if not existing_u:
             db.add(acc)
+        elif not existing_u.occupation_type or existing_u.occupation_type == "GENERAL":
+            existing_u.occupation_type = acc.occupation_type
 
     # Seed PS 3.2 Campus Resource Intelligence Inventory (Classrooms, Labs, Equipment, Auditoriums)
     if db.query(CampusResource).count() == 0:
@@ -634,31 +670,95 @@ def seed_database(db: Session, force: bool = False) -> dict:
                     booking_code="BK-2026-0101",
                     resource_id="RES-CLS-N101",
                     resource_name="Smart Lecture Hall N-101 (CSE)",
-                    booked_by_email="faculty.cse@svce.edu.in",
-                    booked_by_name="Prof. Deepa N (CSE)",
-                    booked_by_role="ADMIN",
+                    booked_by_email="staff@svce.edu.in",
+                    booked_by_name="Dr. Kavitha S (Dept. of CSE)",
+                    booked_by_role="STAFF",
                     department="CSE",
                     purpose="Operating Systems Core Lecture (Sec A)",
                     booking_date=today_str,
                     start_time="09:00",
                     end_time="11:00",
                     attendees_count=64,
+                    occupancy_state="ACTIVE_IN_USE",
                     status="CONFIRMED",
                 ),
                 ResourceBooking(
                     booking_code="BK-2026-0102",
                     resource_id="RES-LAB-AI01",
                     resource_name="NVIDIA AI & Deep Learning Lab",
-                    booked_by_email="student@svce.edu.in",
-                    booked_by_name="Aarav Mehta (1VE23CS004)",
-                    booked_by_role="STUDENT",
-                    department="CSE",
-                    purpose="Hackathon Model Training & CUDA Lab Practice",
+                    booked_by_email="labstaff@svce.edu.in",
+                    booked_by_name="Prof. Arvind Rao (ECE Lab Coordinator)",
+                    booked_by_role="STAFF",
+                    department="ECE",
+                    purpose="Neural Signal Processing Lab Batch B",
                     booking_date=today_str,
                     start_time="14:00",
                     end_time="16:00",
                     attendees_count=38,
+                    occupancy_state="UNUSED_NO_SHOW",
                     status="CONFIRMED",
+                ),
+                ResourceBooking(
+                    booking_code="BK-2026-0103",
+                    resource_id="RES-AUD-PYR",
+                    resource_name="SVCE Pyramid Seminar Hall & Auditorium",
+                    booked_by_email="staff@svce.edu.in",
+                    booked_by_name="Prof. Meera Nair (ISE)",
+                    booked_by_role="STAFF",
+                    department="ISE",
+                    purpose="Mini Project Review Panel (14 students in 280-seat hall)",
+                    booking_date=today_str,
+                    start_time="11:30",
+                    end_time="13:00",
+                    attendees_count=14,
+                    occupancy_state="UNNECESSARILY_OCCUPIED",
+                    status="CONFIRMED",
+                ),
+            ]
+        )
+
+    if db.query(LoginSessionLog).count() == 0:
+        db.add_all(
+            [
+                LoginSessionLog(
+                    user_email="staff@svce.edu.in",
+                    full_name="Dr. Kavitha S (Dept. of CSE)",
+                    role="STAFF",
+                    occupation_type="FACULTY_STAFF",
+                    department="CSE",
+                    mobile_number="+919845011010",
+                    portal_origin="CAMPUS_PORTAL",
+                    logged_in_at=now - timedelta(minutes=45),
+                ),
+                LoginSessionLog(
+                    user_email="garbage.worker@svce.edu.in",
+                    full_name="Ramesh Kumar (EV Sanitation)",
+                    role="WORKER",
+                    occupation_type="GARBAGE_TAKER",
+                    department="Campus Waste & Sanitation",
+                    mobile_number="+919845022001",
+                    portal_origin="CAMPUS_PORTAL",
+                    logged_in_at=now - timedelta(minutes=30),
+                ),
+                LoginSessionLog(
+                    user_email="repair.worker@svce.edu.in",
+                    full_name="Suresh Gowda (Plumbing & Pipe Repair)",
+                    role="WORKER",
+                    occupation_type="PLUMBER_REPAIR",
+                    department="Water & Pipeline Maintenance",
+                    mobile_number="+919845022002",
+                    portal_origin="CAMPUS_PORTAL",
+                    logged_in_at=now - timedelta(minutes=22),
+                ),
+                LoginSessionLog(
+                    user_email="student@svce.edu.in",
+                    full_name="Aarav Mehta (1VE23CS004)",
+                    role="STUDENT",
+                    occupation_type="STUDENT",
+                    department="CSE",
+                    mobile_number="+919845011002",
+                    portal_origin="CAMPUS_PORTAL",
+                    logged_in_at=now - timedelta(minutes=10),
                 ),
             ]
         )
@@ -708,4 +808,5 @@ def seed_database(db: Session, force: bool = False) -> dict:
         )
 
     db.commit()
+    sync_all_collections_to_mongo(db)
     return {"seeded": True, "tanks": len(tanks_data), "bins": len(bins_data)}

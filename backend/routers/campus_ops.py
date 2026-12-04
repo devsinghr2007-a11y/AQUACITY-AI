@@ -20,6 +20,7 @@ from database.models import (
     CampusProfile,
     CitizenComplaint,
     GreenChampion,
+    LoginSessionLog,
     Prediction,
     WasteBin,
     WasteCollectionLog,
@@ -32,14 +33,16 @@ router = APIRouter(prefix="/api", tags=["Campus Operations, Sustainability, Fina
 
 AUTH_SECRET = os.getenv("AQUACITY_AUTH_SECRET", "svce-aquacity-demo-secret-key")
 DEMO_USERS = {
-    "admin@svce.edu.in": {"password": "admin123", "role": "ADMIN", "name": "SVCE Chief Facilities Admin", "department": "Facilities & Infrastructure", "work_type": "NONE"},
-    "student@svce.edu.in": {"password": "student123", "role": "STUDENT", "name": "Aarav Mehta (1VE23CS004)", "department": "CSE", "work_type": "NONE"},
+    "admin@svce.edu.in": {"password": "admin123", "role": "ADMIN", "name": "SVCE Chief Facilities Admin", "department": "Facilities & Infrastructure", "work_type": "NONE", "occupation_type": "FACILITIES_ADMIN"},
+    "staff@svce.edu.in": {"password": "staff123", "role": "STAFF", "name": "Dr. Kavitha S (Dept. of CSE)", "department": "CSE", "work_type": "NONE", "occupation_type": "FACULTY_STAFF"},
+    "student@svce.edu.in": {"password": "student123", "role": "STUDENT", "name": "Aarav Mehta (1VE23CS004)", "department": "CSE", "work_type": "NONE", "occupation_type": "STUDENT"},
 }
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
+    portal_origin: str = "CAMPUS_PORTAL"
 
 
 class OtpSendRequest(BaseModel):
@@ -61,6 +64,17 @@ class WorkerRegisterRequest(BaseModel):
     email: str = Field(min_length=5, max_length=160)
     password: str = Field(min_length=4, max_length=80)
     department: str = Field(default="Campus Operations", max_length=80)
+    email_otp: str = ""
+    mobile_otp: str = ""
+
+
+class StaffRegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    department: str = Field(default="CSE", max_length=80)
+    occupation_type: str = Field(default="FACULTY_STAFF", pattern="^(FACULTY_STAFF|LAB_COORDINATOR|HOD_COORDINATOR|EXAM_CELL_STAFF)$")
+    mobile_number: str = Field(min_length=8, max_length=24)
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=4, max_length=80)
     email_otp: str = ""
     mobile_otp: str = ""
 
@@ -163,6 +177,7 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
         full_name=payload.full_name.strip(),
         role="WORKER",
         work_type=payload.work_type,
+        occupation_type=payload.work_type,
         mobile_number=clean_mobile,
         department=payload.department,
         password_hash=_hash_pw(payload.password),
@@ -171,6 +186,17 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
         admin_approved=True,
     )
     db.add(user)
+    db.add(
+        LoginSessionLog(
+            user_email=clean_email,
+            full_name=user.full_name,
+            role=user.role,
+            occupation_type=user.occupation_type,
+            department=user.department,
+            mobile_number=user.mobile_number,
+            portal_origin="CAMPUS_PORTAL",
+        )
+    )
     db.commit()
     db.refresh(user)
     token = _sign_token(user.email, user.role, user.full_name, user.work_type)
@@ -181,6 +207,61 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
             "email": user.email,
             "role": user.role,
             "work_type": user.work_type,
+            "occupation_type": user.occupation_type,
+            "name": user.full_name,
+            "mobile_number": user.mobile_number,
+            "department": user.department,
+            "email_verified": user.email_verified,
+            "mobile_verified": user.mobile_verified,
+        },
+    }
+
+
+@router.post("/auth/register-staff", response_model=dict)
+def register_staff(payload: StaffRegisterRequest, db: Session = Depends(get_db)):
+    clean_email = payload.email.strip().lower()
+    clean_mobile = payload.mobile_number.strip()
+    if db.query(AppUser).filter(AppUser.email == clean_email).first():
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
+
+    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+
+    user = AppUser(
+        email=clean_email,
+        full_name=payload.full_name.strip(),
+        role="STAFF",
+        work_type="NONE",
+        occupation_type=payload.occupation_type,
+        mobile_number=clean_mobile,
+        department=payload.department,
+        password_hash=_hash_pw(payload.password),
+        email_verified=True,
+        mobile_verified=True,
+        admin_approved=True,
+    )
+    db.add(user)
+    db.add(
+        LoginSessionLog(
+            user_email=clean_email,
+            full_name=user.full_name,
+            role="STAFF",
+            occupation_type=user.occupation_type,
+            department=user.department,
+            mobile_number=user.mobile_number,
+            portal_origin="CAMPUS_PORTAL",
+        )
+    )
+    db.commit()
+    db.refresh(user)
+    token = _sign_token(user.email, user.role, user.full_name, "NONE")
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "email": user.email,
+            "role": user.role,
+            "work_type": "NONE",
+            "occupation_type": user.occupation_type,
             "name": user.full_name,
             "mobile_number": user.mobile_number,
             "department": user.department,
@@ -204,6 +285,7 @@ def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_
         full_name=payload.full_name.strip(),
         role="STUDENT",
         work_type="NONE",
+        occupation_type="STUDENT",
         mobile_number=clean_mobile,
         department=payload.department,
         password_hash=_hash_pw(payload.password),
@@ -212,6 +294,17 @@ def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_
         admin_approved=True,
     )
     db.add(user)
+    db.add(
+        LoginSessionLog(
+            user_email=clean_email,
+            full_name=user.full_name,
+            role="STUDENT",
+            occupation_type="STUDENT",
+            department=user.department,
+            mobile_number=user.mobile_number,
+            portal_origin="CAMPUS_PORTAL",
+        )
+    )
     db.commit()
     db.refresh(user)
     token = _sign_token(user.email, user.role, user.full_name, "NONE")
@@ -222,6 +315,7 @@ def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_
             "email": user.email,
             "role": user.role,
             "work_type": "NONE",
+            "occupation_type": "STUDENT",
             "name": user.full_name,
             "mobile_number": user.mobile_number,
             "department": user.department,
@@ -238,6 +332,19 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     if db_user:
         if db_user.password_hash != _hash_pw(payload.password):
             raise HTTPException(status_code=401, detail="Invalid campus credentials.")
+        occ = db_user.occupation_type or (db_user.work_type if db_user.role == "WORKER" else db_user.role)
+        db.add(
+            LoginSessionLog(
+                user_email=db_user.email,
+                full_name=db_user.full_name,
+                role=db_user.role,
+                occupation_type=occ,
+                department=db_user.department,
+                mobile_number=db_user.mobile_number,
+                portal_origin=payload.portal_origin,
+            )
+        )
+        db.commit()
         token = _sign_token(db_user.email, db_user.role, db_user.full_name, db_user.work_type)
         return {
             "access_token": token,
@@ -246,6 +353,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
                 "email": db_user.email,
                 "role": db_user.role,
                 "work_type": db_user.work_type,
+                "occupation_type": occ,
                 "name": db_user.full_name,
                 "mobile_number": db_user.mobile_number,
                 "department": db_user.department,
@@ -257,6 +365,19 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = DEMO_USERS.get(clean_email)
     if not user or user["password"] != payload.password:
         raise HTTPException(status_code=401, detail="Invalid campus credentials.")
+    occ = user.get("occupation_type", user["role"])
+    db.add(
+        LoginSessionLog(
+            user_email=clean_email,
+            full_name=user["name"],
+            role=user["role"],
+            occupation_type=occ,
+            department=user["department"],
+            mobile_number="",
+            portal_origin=payload.portal_origin,
+        )
+    )
+    db.commit()
     token = _sign_token(clean_email, user["role"], user["name"], user.get("work_type", "NONE"))
     return {
         "access_token": token,
@@ -265,11 +386,64 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             "email": clean_email,
             "role": user["role"],
             "work_type": user.get("work_type", "NONE"),
+            "occupation_type": occ,
             "name": user["name"],
             "department": user["department"],
             "email_verified": True,
             "mobile_verified": True,
         },
+    }
+
+
+@router.get("/admin/login-stats", response_model=dict)
+def get_admin_login_stats(db: Session = Depends(get_db)):
+    logs = db.query(LoginSessionLog).order_by(LoginSessionLog.logged_in_at.desc()).limit(100).all()
+    users = db.query(AppUser).order_by(AppUser.created_at.desc()).all()
+
+    occ_counts: dict[str, int] = {}
+    role_counts: dict[str, int] = {}
+    unique_emails: set[str] = set()
+    for l in logs:
+        unique_emails.add(l.user_email)
+        occ_counts[l.occupation_type] = occ_counts.get(l.occupation_type, 0) + 1
+        role_counts[l.role] = role_counts.get(l.role, 0) + 1
+
+    registered_by_occ: dict[str, int] = {}
+    for u in users:
+        occ = u.occupation_type or (u.work_type if u.role == "WORKER" else u.role)
+        registered_by_occ[occ] = registered_by_occ.get(occ, 0) + 1
+
+    return {
+        "total_logins": len(logs),
+        "unique_users_logged_in": len(unique_emails),
+        "total_registered_accounts": len(users),
+        "occupation_breakdown": [
+            {"occupation": k, "label": k.replace("_", " ").title(), "login_count": v}
+            for k, v in sorted(occ_counts.items(), key=lambda x: x[1], reverse=True)
+        ],
+        "role_breakdown": [
+            {"role": k, "count": v}
+            for k, v in sorted(role_counts.items(), key=lambda x: x[1], reverse=True)
+        ],
+        "registered_by_occupation": [
+            {"occupation": k, "label": k.replace("_", " ").title(), "accounts": v}
+            for k, v in sorted(registered_by_occ.items(), key=lambda x: x[1], reverse=True)
+        ],
+        "recent_sessions": [
+            {
+                "id": l.id,
+                "user_email": l.user_email,
+                "full_name": l.full_name,
+                "role": l.role,
+                "occupation_type": l.occupation_type,
+                "occupation_label": l.occupation_type.replace("_", " ").title(),
+                "department": l.department,
+                "mobile_number": l.mobile_number,
+                "portal_origin": l.portal_origin,
+                "logged_in_at": l.logged_in_at.isoformat(),
+            }
+            for l in logs[:25]
+        ],
     }
 
 

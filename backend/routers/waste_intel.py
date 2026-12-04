@@ -227,3 +227,49 @@ def optimize_waste_routes(payload: RouteOptimizeRequest, db: Session = Depends(g
         "routes": routes,
         "data_source": "AI_ROUTE_OPTIMIZATION",
     }
+
+
+@router.get("/overflow-predictions", response_model=dict)
+def get_waste_overflow_predictions(db: Session = Depends(get_db)):
+    """Requirement #5: Predict overflow timing per bin & prioritize collection by urgency."""
+    from datetime import datetime, timedelta, timezone
+
+    bins = db.query(WasteBin).all()
+    now = datetime.now(timezone.utc)
+    predictions = []
+    for b in bins:
+        remaining_kg = max(0.0, b.capacity_kg - b.current_fill_kg)
+        rate = max(0.5, b.accumulation_rate_kg_hr)
+        if b.is_overflowing or b.fill_percentage >= 95.0:
+            hours_left = 0.0
+            urgency = "IMMINENT_OVERFLOW"
+        else:
+            hours_left = round(remaining_kg / rate, 1)
+            urgency = "HIGH_URGENCY" if hours_left <= 2.5 else ("ELEVATED" if hours_left <= 6.0 else "NORMAL")
+
+        projected_at = (now + timedelta(hours=hours_left)).isoformat()
+        predictions.append(
+            {
+                "bin_id": b.id,
+                "name": b.name,
+                "zone": b.zone,
+                "location_label": b.location_label,
+                "waste_type": b.waste_type,
+                "fill_percentage": b.fill_percentage,
+                "accumulation_rate_kg_hr": b.accumulation_rate_kg_hr,
+                "hours_to_overflow": hours_left,
+                "urgency_tier": urgency,
+                "projected_overflow_at": projected_at,
+                "is_overflowing": b.is_overflowing,
+            }
+        )
+
+    predictions.sort(key=lambda x: (x["hours_to_overflow"], -x["fill_percentage"]))
+    for idx, p in enumerate(predictions, start=1):
+        p["collection_priority_rank"] = idx
+
+    return {
+        "data_source": "AI_SIMULATION_FORECAST",
+        "imminent_count": sum(1 for p in predictions if p["hours_to_overflow"] <= 2.5),
+        "priority_queue": predictions,
+    }

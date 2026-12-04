@@ -81,6 +81,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const overflowingBins =
     health?.summary.overflowing_bins ?? bins.filter((b) => b.is_overflowing || b.fill_percentage >= 95).length;
   const sustainabilityScore = health?.summary.campus_sustainability_score ?? 82.5;
+  const soonestDepletion = tanks
+    .map((t) => t.depletion_minutes)
+    .filter((m): m is number => m !== null && m !== undefined)
+    .sort((a, b) => a - b)[0];
+  const depletionLabel =
+    soonestDepletion !== undefined
+      ? `Soonest empty: ${Math.floor(soonestDepletion / 60)}h ${Math.round(soonestDepletion % 60)}m`
+      : "All tanks stable inflow";
 
   return (
     <div className="space-y-5">
@@ -149,9 +157,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <StatCard
           title="Simulated Water Availability"
           value={`${(totalAvail / 1000).toFixed(1)}k L`}
-          subtitle={`${reservePct}% combined campus reserve`}
+          subtitle={`${reservePct}% reserve · ${depletionLabel}`}
           accent="cyan"
-          badge="LIVE IoT"
+          badge="DEPLETION"
           icon={<Gauge className="h-5 w-5" />}
           onClick={() => onNavigate("tank-simulator")}
         />

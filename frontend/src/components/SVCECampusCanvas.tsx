@@ -1079,6 +1079,18 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
                         </p>
                       </div>
                       <div>
+                        <p className="text-slate-400">Time to Empty</p>
+                        <p className={`font-mono font-semibold ${
+                          syncedSelected.data.depletion_minutes != null && syncedSelected.data.depletion_minutes <= 180
+                            ? "text-rose-300"
+                            : "text-emerald-300"
+                        }`}>
+                          {syncedSelected.data.depletion_minutes != null
+                            ? `${Math.floor(syncedSelected.data.depletion_minutes / 60)}h ${Math.round(syncedSelected.data.depletion_minutes % 60)}m`
+                            : "Stable"}
+                        </p>
+                      </div>
+                      <div>
                         <p className="text-slate-400">Suspected Leak</p>
                         <p className={`font-mono ${syncedSelected.data.is_leaking ? "text-rose-400" : "text-emerald-300"}`}>
                           {syncedSelected.data.is_leaking ? `${syncedSelected.data.leakage_rate_lpm} L/m` : "Sealed"}

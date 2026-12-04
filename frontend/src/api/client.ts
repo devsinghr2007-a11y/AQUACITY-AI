@@ -27,13 +27,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
+    let conflictData: Record<string, any> | undefined;
     try {
       const errBody = await res.json();
-      detail = errBody.detail || detail;
+      if (errBody?.detail && typeof errBody.detail === "object") {
+        detail = errBody.detail.message || JSON.stringify(errBody.detail);
+        conflictData = errBody.detail;
+      } else {
+        detail = errBody.detail || detail;
+      }
     } catch {
       // ignore parse failure
     }
-    throw new Error(detail);
+    const err = new Error(detail) as Error & { conflictData?: Record<string, any> };
+    if (conflictData) err.conflictData = conflictData;
+    throw err;
   }
   return res.json() as Promise<T>;
 }
@@ -212,10 +220,46 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  login: (email: string, password: string) =>
+  login: (email: string, password: string, portal_origin = "CAMPUS_PORTAL") =>
     request<{ access_token: string; token_type: string; user: Record<string, any> }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, portal_origin }),
+    }),
+  registerStaff: (payload: {
+    full_name: string;
+    department: string;
+    occupation_type: string;
+    mobile_number: string;
+    email: string;
+    password: string;
+    email_otp?: string;
+    mobile_otp?: string;
+  }) =>
+    request<{ access_token: string; token_type: string; user: Record<string, any> }>("/api/auth/register-staff", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getAdminLoginStats: () => request<Record<string, any>>("/api/admin/login-stats"),
+  getWaterDepletionIntelligence: () => request<Record<string, any>>("/api/water/depletion-intelligence"),
+  getWaterEquityMonitor: () => request<Record<string, any>>("/api/water/equity-monitor"),
+  getWasteOverflowPredictions: () => request<Record<string, any>>("/api/waste/overflow-predictions"),
+  updateBookingOccupancy: (bookingId: number, occupancy_state: string) =>
+    request<Record<string, any>>(`/api/resources/bookings/${bookingId}/occupancy`, {
+      method: "POST",
+      body: JSON.stringify({ occupancy_state }),
+    }),
+  planDemandSpike: (payload: {
+    department: string;
+    resource_type: string;
+    required_seats: number;
+    booking_date: string;
+    start_time: string;
+    end_time: string;
+    reason: string;
+  }) =>
+    request<Record<string, any>>("/api/resources/demand-spike", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
   sendOtp: (target: string, channel: "EMAIL" | "MOBILE", purpose: "REGISTER" | "LOGIN" = "REGISTER") =>
     request<Record<string, any>>("/api/auth/send-otp", {

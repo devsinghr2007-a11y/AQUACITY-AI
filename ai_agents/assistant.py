@@ -45,20 +45,48 @@ def answer_aquacity_question(db: Session, question: str) -> dict:
         {"source": "AI_SIMULATION_FORECAST", "label": f"{len(preds)} recent prediction records"},
     ]
 
-    if "rainwater" in q or "harvest" in q:
-        roof_m2 = 5400.0
-        coeff = 0.82
-        sample_mm = 38.0
-        est_l = round(sample_mm * roof_m2 * coeff, 0)
+    if "depletion" in q or "run out" in q or "empty" in q or ("soonest" in q and "tank" in q):
+        depleting = sorted([t for t in tank_stats if t["depletion_min"] is not None], key=lambda x: x["depletion_min"])
+        if not depleting:
+            return {
+                "answer": "All SVCE water tanks currently have net inflow >= outflow (`Stable`), with zero imminent depletion risk.",
+                "confidence": 0.96,
+                "citations": citations,
+            }
+        lines = "\n".join(
+            f"- **{t['name']} ({t['id']})**: **{t['depletion_min']:.0f} mins remaining** ({t['pct']}% reserve left)"
+            for t in depleting
+        )
         return {
-            "answer": (
-                f"**SVCE Rainwater Harvesting Estimate (`SIMULATION_MODEL`):**\n"
-                f"- Formula: `Harvested Water (L) = Rainfall (mm) × Roof Area (5,400 m²) × Runoff Coeff (0.82)`\n"
-                f"- For a **38 mm** Bengaluru storm event, SVCE roofs can harvest **~{est_l:,.0f} L** into rainwater storage (`TANK-03`).\n"
-                f"- Open the **Rainwater Harvesting** tab to adjust rainfall mm, duration, and tank capacity interactively."
-            ),
+            "answer": f"**Water Depletion Intelligence (`VIRTUAL_IOT_SIMULATOR`):**\nSoonest tank to run out is **{depleting[0]['name']}** in **{depleting[0]['depletion_min']:.0f} mins**:\n{lines}",
+            "confidence": 0.96,
+            "citations": citations,
+        }
+
+    if "equity" in q or "evenly" in q or "distribution" in q:
+        lines = "\n".join(
+            f"- **{t['zone']}** ({t['id']}): **{t['pct']}%** fill ({t['vol']:,.0f} L)"
+            for t in tank_stats_sorted
+        )
+        return {
+            "answer": f"**Water Distribution Equity Overview (`VIRTUAL_IOT_SIMULATOR`):**\n{lines}\nUse **Water & Equity** in the dashboard to inspect zone-by-zone Liters/person parity.",
             "confidence": 0.94,
-            "citations": [{"source": "VIRTUAL_IOT_SIMULATOR", "label": "SVCE 5,400 m² Roof Catchment"}],
+            "citations": citations,
+        }
+
+    if "overflow" in q and ("bin" in q or "dustbin" in q or "waste" in q or "soonest" in q):
+        ranked = sorted(
+            bins,
+            key=lambda b: (0.0 if (b.is_overflowing or b.fill_percentage >= 95.0) else (max(0.0, b.capacity_kg - b.current_fill_kg) / max(0.5, b.accumulation_rate_kg_hr))),
+        )
+        lines = "\n".join(
+            f"- **{b.id} ({b.zone})**: {b.fill_percentage:.1f}% — {'OVERFLOWING NOW' if b.is_overflowing else f'{max(0.0, b.capacity_kg - b.current_fill_kg) / max(0.5, b.accumulation_rate_kg_hr):.1f}h to overflow'}"
+            for b in ranked[:4]
+        )
+        return {
+            "answer": f"**Waste Overflow Risk Priority Queue (`AI_SIMULATION_FORECAST`):**\n{lines}",
+            "confidence": 0.95,
+            "citations": citations,
         }
 
     if "unavailable" in q or "what happens" in q or "offline" in q:

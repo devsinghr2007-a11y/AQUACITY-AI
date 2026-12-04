@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS app_users (
     full_name VARCHAR(120) NOT NULL,
     role VARCHAR(24) NOT NULL,
     work_type VARCHAR(48) NOT NULL DEFAULT 'NONE',
+    occupation_type VARCHAR(64) NOT NULL DEFAULT 'GENERAL',
     mobile_number VARCHAR(32) NOT NULL DEFAULT '',
     department VARCHAR(80) NOT NULL DEFAULT 'General',
     password_hash VARCHAR(128) NOT NULL,
@@ -254,6 +255,7 @@ CREATE TABLE IF NOT EXISTS resource_bookings (
     start_time VARCHAR(8) NOT NULL,
     end_time VARCHAR(8) NOT NULL,
     attendees_count INTEGER NOT NULL DEFAULT 40,
+    occupancy_state VARCHAR(32) NOT NULL DEFAULT 'SCHEDULED',
     status VARCHAR(24) NOT NULL DEFAULT 'CONFIRMED',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -285,4 +287,16 @@ CREATE TABLE IF NOT EXISTS work_notifications (
     resolution_note TEXT,
     data_source VARCHAR(64) NOT NULL DEFAULT 'VIRTUAL_IOT_SIMULATOR',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS login_session_logs (
+    id SERIAL PRIMARY KEY,
+    user_email VARCHAR(160) NOT NULL,
+    full_name VARCHAR(120) NOT NULL,
+    role VARCHAR(24) NOT NULL,
+    occupation_type VARCHAR(64) NOT NULL,
+    department VARCHAR(80) NOT NULL DEFAULT 'General',
+    mobile_number VARCHAR(32) NOT NULL DEFAULT '',
+    portal_origin VARCHAR(32) NOT NULL DEFAULT 'CAMPUS_PORTAL',
+    logged_in_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

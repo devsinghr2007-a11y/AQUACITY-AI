@@ -15,9 +15,9 @@ const SAMPLE_QUESTIONS = [
   "What is the current simulated water level?",
   "Which tank has the lowest water level?",
   "Which area has the highest water consumption?",
-  "Which dustbins need collection?",
-  "How much rainwater can be harvested?",
-  "What are the latest alerts?",
+  "Which tank runs out soonest (depletion time)?",
+  "How evenly is water distributed (equity monitor)?",
+  "Which dustbins will overflow soonest?",
   "What happens if one tank becomes unavailable?",
   "How can SVCE improve its sustainability score?",
 ];

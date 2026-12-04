@@ -448,3 +448,137 @@ def predict_campus_water_demand(payload: DemandPredictRequest, db: Session = Dep
         "forecast_series": forecast_series,
         "data_source": "AI_SIMULATION_FORECAST",
     }
+
+
+def _format_minutes_label(minutes: float | None) -> str:
+    if minutes is None:
+        return "Stable (Net Inflow >= Outflow)"
+    if minutes <= 0:
+        return "0 mins (Depleted)"
+    hrs = int(minutes // 60)
+    mins = int(round(minutes % 60))
+    if hrs >= 24:
+        days = hrs // 24
+        rem_h = hrs % 24
+        return f"{days}d {rem_h}h remaining"
+    if hrs > 0:
+        return f"{hrs}h {mins}m remaining"
+    return f"{mins} mins remaining"
+
+
+@router.get("/water/depletion-intelligence", response_model=dict)
+def get_water_depletion_intelligence(db: Session = Depends(get_db)):
+    """Requirement #4: Estimate remaining runtime before each SVCE water tank or sump runs out."""
+    tanks = db.query(WaterTank).order_by(WaterTank.id).all()
+    items = []
+    for t in tanks:
+        effective_inlet = t.inlet_rate_lpm if t.supply_active else 0.0
+        leak_lpm = t.leakage_rate_lpm if t.is_leaking else 0.0
+        net_lpm = effective_inlet - t.consumption_rate_lpm - leak_lpm
+        fill_pct = round((t.current_volume_liters / max(1.0, t.capacity_liters)) * 100.0, 1)
+
+        if net_lpm < -0.05:
+            mins_left = round(max(0.0, t.current_volume_liters / abs(net_lpm)), 1)
+            urgency = "CRITICAL" if mins_left <= 120 else ("HIGH" if mins_left <= 360 else "MODERATE")
+            drawdown_lph = round(abs(net_lpm) * 60.0, 0)
+        else:
+            mins_left = None
+            urgency = "STABLE"
+            drawdown_lph = 0.0
+
+        items.append(
+            {
+                "tank_id": t.id,
+                "name": t.name,
+                "zone": t.zone,
+                "fill_percentage": fill_pct,
+                "current_volume_liters": round(t.current_volume_liters, 0),
+                "capacity_liters": round(t.capacity_liters, 0),
+                "net_flow_lpm": round(net_lpm, 1),
+                "drawdown_liters_per_hour": drawdown_lph,
+                "minutes_remaining": mins_left,
+                "time_remaining_label": _format_minutes_label(mins_left),
+                "urgency": urgency,
+                "supply_active": t.supply_active,
+                "auto_shutoff_triggered": bool(getattr(t, "auto_shutoff_triggered", False)),
+                "is_leaking": t.is_leaking,
+            }
+        )
+
+    critical_soonest = min((i["minutes_remaining"] for i in items if i["minutes_remaining"] is not None), default=None)
+    return {
+        "data_source": "VIRTUAL_IOT_SIMULATOR",
+        "soonest_empty_minutes": critical_soonest,
+        "soonest_empty_label": _format_minutes_label(critical_soonest),
+        "depleting_tanks_count": sum(1 for i in items if i["minutes_remaining"] is not None),
+        "tanks": items,
+    }
+
+
+@router.get("/water/equity-monitor", response_model=dict)
+def get_water_distribution_equity(db: Session = Depends(get_db)):
+    """Requirement #7: Measure how evenly water is distributed across SVCE community zones."""
+    zone_pop_map = {
+        "North Academic Block": 1150,
+        "Main Pyramid & Auditorium Block": 980,
+        "East Labs & Canteen Zone": 760,
+        "Amphitheatre & Central Courtyard": 560,
+    }
+    tanks = db.query(WaterTank).order_by(WaterTank.id).all()
+    total_vol = sum(t.current_volume_liters for t in tanks)
+    total_cap = sum(t.capacity_liters for t in tanks)
+    total_pop = sum(zone_pop_map.get(t.zone, 800) for t in tanks) or 1
+    campus_avg_lpc = total_vol / total_pop
+    campus_avg_fill = (total_vol / max(1.0, total_cap)) * 100.0
+
+    zones = []
+    ratios = []
+    for t in tanks:
+        pop = zone_pop_map.get(t.zone, 800)
+        lpc = round(t.current_volume_liters / pop, 2)
+        fill_pct = round((t.current_volume_liters / max(1.0, t.capacity_liters)) * 100.0, 1)
+        dev_pct = round(((lpc - campus_avg_lpc) / max(0.01, campus_avg_lpc)) * 100.0, 1)
+        ratios.append(fill_pct)
+
+        if fill_pct < 32.0 or dev_pct < -28.0:
+            equity_status = "UNDERSERVED"
+        elif dev_pct > 25.0 or fill_pct > 78.0:
+            equity_status = "SURPLUS"
+        else:
+            equity_status = "BALANCED"
+
+        zones.append(
+            {
+                "zone": t.zone,
+                "tank_id": t.id,
+                "tank_name": t.name,
+                "population_served": pop,
+                "available_liters": round(t.current_volume_liters, 0),
+                "fill_percentage": fill_pct,
+                "liters_per_capita": lpc,
+                "pressure_bar": t.pressure_bar,
+                "deviation_from_campus_avg_pct": dev_pct,
+                "equity_status": equity_status,
+            }
+        )
+
+    spread_std = float(np.std(ratios)) if ratios else 0.0
+    equity_score = round(max(12.0, min(99.0, 100.0 - spread_std * 1.45)), 1)
+    underserved = [z for z in zones if z["equity_status"] == "UNDERSERVED"]
+    surplus = [z for z in zones if z["equity_status"] == "SURPLUS"]
+    rebalance_advice = (
+        f"Transfer +45 L/min from {surplus[0]['zone']} ({surplus[0]['fill_percentage']}%) to underserved {underserved[0]['zone']} ({underserved[0]['fill_percentage']}%)."
+        if underserved and surplus
+        else "Distribution spread across SVCE zones is within acceptable balance thresholds."
+    )
+
+    return {
+        "data_source": "VIRTUAL_IOT_SIMULATOR",
+        "equity_score": equity_score,
+        "campus_avg_fill_pct": round(campus_avg_fill, 1),
+        "campus_avg_liters_per_person": round(campus_avg_lpc, 2),
+        "spread_std_pct": round(spread_std, 1),
+        "underserved_count": len(underserved),
+        "rebalance_recommendation": rebalance_advice,
+        "zones": zones,
+    }

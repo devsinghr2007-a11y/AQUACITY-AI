@@ -40,16 +40,21 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
   const [sortResult, setSortResult] = useState<Record<string, any> | null>(null);
   const [manualCategory, setManualCategory] = useState("Plastic");
 
-  // Module 8: OR-Tools Route Optimization
+  // Module 8: OR-Tools Route Optimization + Overflow Prediction (#5)
   const [numVehicles, setNumVehicles] = useState(2);
   const [routePlan, setRoutePlan] = useState<Record<string, any> | null>(null);
+  const [overflowPred, setOverflowPred] = useState<Record<string, any> | null>(null);
   const [optimizing, setOptimizing] = useState(false);
 
   const runOptimizeRoute = async (vehicles = numVehicles) => {
     setOptimizing(true);
     try {
-      const res = await api.optimizeWasteRoutes(vehicles, 45);
+      const [res, ovf] = await Promise.all([
+        api.optimizeWasteRoutes(vehicles, 45),
+        api.getWasteOverflowPredictions().catch(() => null),
+      ]);
       setRoutePlan(res);
+      if (ovf) setOverflowPred(ovf);
     } finally {
       setOptimizing(false);
     }
@@ -57,7 +62,7 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
 
   useEffect(() => {
     runOptimizeRoute(2);
-  }, []);
+  }, [bins]);
 
   const selectedBin = bins.find((b) => b.id === selectedBinId) || bins[0];
 
@@ -113,6 +118,44 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>
+
+      {/* Bin Grid */}
+      {overflowPred?.priority_queue && (
+        <div className="glass-panel rounded-2xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold text-white">
+                Overflow Risk Prediction &amp; Collection Urgency Queue
+              </h3>
+              <p className="text-xs text-slate-400">
+                Predicts hours remaining until each bin overflows and prioritizes collection by urgency.
+              </p>
+            </div>
+            <span className="rounded-full bg-rose-500/20 px-3 py-1 font-mono text-xs font-bold text-rose-200">
+              {overflowPred.imminent_count} Imminent / High Urgency
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3 text-xs">
+            {overflowPred.priority_queue.map((p: any) => (
+              <div key={p.bin_id} className="flex items-center justify-between rounded-xl border border-slate-700/60 bg-slate-900/55 px-3.5 py-2.5">
+                <div>
+                  <span className="font-mono text-[10px] font-bold text-sky-300">PRIORITY #{p.collection_priority_rank} · {p.bin_id}</span>
+                  <p className="font-semibold text-white">{p.name}</p>
+                  <p className="text-[11px] text-slate-400">{p.zone}</p>
+                </div>
+                <div className="text-right">
+                  <p className={`font-mono text-sm font-bold ${
+                    p.hours_to_overflow <= 1.5 ? "text-rose-300" : p.hours_to_overflow <= 4.0 ? "text-amber-300" : "text-emerald-300"
+                  }`}>
+                    {p.hours_to_overflow === 0 ? "OVERFLOWING" : `${p.hours_to_overflow}h left`}
+                  </p>
+                  <p className="font-mono text-[10px] text-slate-400">{p.fill_percentage}% full</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bin Grid */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
