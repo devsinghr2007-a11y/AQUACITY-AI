@@ -131,19 +131,19 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3 text-xs">
             {overflowPred.priority_queue.map((p: any) => (
-              <div key={p.bin_id} className="flex items-center justify-between rounded-xl border border-slate-700/60 bg-slate-900/55 px-3.5 py-2.5">
-                <div>
-                  <span className="font-mono text-[10px] font-bold text-sky-300">PRIORITY #{p.collection_priority_rank} · {p.bin_id}</span>
-                  <p className="font-semibold text-white">{p.name}</p>
-                  <p className="text-[11px] text-slate-400">{p.zone}</p>
+              <div key={p.bin_id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-700/60 bg-slate-900/55 px-3.5 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono text-[10px] font-bold text-sky-300">#{p.collection_priority_rank} · {p.bin_id}</span>
+                  <p className="truncate font-semibold text-white">{p.name}</p>
+                  <p className="truncate text-[11px] text-slate-400">{p.zone}</p>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p className={`font-mono text-sm font-bold ${
                     p.hours_to_overflow <= 1.5 ? "text-rose-300" : p.hours_to_overflow <= 4.0 ? "text-amber-300" : "text-emerald-300"
                   }`}>
-                    {p.hours_to_overflow === 0 ? "OVERFLOWING" : `${p.hours_to_overflow}h left`}
+                    {p.hours_to_overflow === 0 ? "FULL" : `${p.hours_to_overflow}h`}
                   </p>
-                  <p className="font-mono text-[10px] text-slate-400">{p.fill_percentage}% full</p>
+                  <p className="font-mono text-[10px] text-slate-400">{p.fill_percentage}%</p>
                 </div>
               </div>
             ))}
@@ -183,12 +183,12 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
                   {b.waste_type}
                 </span>
                 <span className="rounded border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-amber-200">
-                  {b.suggested_priority || (b.is_overflowing ? "P1 - URGENT" : b.fill_percentage >= 75 ? "P2 - HIGH" : "P4 - LOW")}
+                  {b.is_overflowing ? "P1" : b.fill_percentage >= 75 ? "P2" : "P4"}
                 </span>
               </div>
-              <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
-                <MapPin className="h-3 w-3 text-cyan-400" />
-                {b.zone} — {b.location_label}
+              <p className="mt-1.5 flex items-center gap-1 truncate text-xs text-slate-400">
+                <MapPin className="h-3 w-3 shrink-0 text-cyan-400" />
+                <span className="truncate">{b.zone}</span>
               </p>
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                 <div

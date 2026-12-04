@@ -87,13 +87,8 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            {isStudentMode ? "Student Garbage, Dust & Sanitation Complaint Portal" : "QR-Based Student & Staff Complaint Portal"}
+            Complaints
           </h2>
-          <p className="text-sm text-slate-400">
-            {isStudentMode
-              ? "Report overflowing garbage bins, dust buildup, or uncollected waste across SVCE blocks using QR tags."
-              : "Scan a campus QR location tag to auto-fill SVCE building coordinates, submit issues with evidence photos, and track 5-stage AI-triaged resolution."}
-          </p>
         </div>
         {!isStudentMode && (
           <div className="flex rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
@@ -103,7 +98,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                 tab === "citizen" ? "bg-cyan-500/25 text-cyan-200" : "text-slate-400 hover:text-white"
               }`}
             >
-              QR Report &amp; Tracking
+              Report
             </button>
             <button
               onClick={() => setTab("admin")}
@@ -111,7 +106,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                 tab === "admin" ? "bg-purple-500/25 text-purple-200" : "text-slate-400 hover:text-white"
               }`}
             >
-              Admin Verification ({complaints.filter((c) => c.status === "SUBMITTED").length})
+              Verify ({complaints.filter((c) => c.status === "SUBMITTED").length})
             </button>
           </div>
         )}
@@ -120,14 +115,14 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
       {tab === "citizen" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <form onSubmit={handleSubmit} className="glass-panel space-y-3.5 rounded-2xl p-5 lg:col-span-6">
-            <h3 className="font-display text-base font-semibold text-white">Submit SVCE Campus Issue</h3>
+            <h3 className="font-display text-base font-semibold text-white">New</h3>
 
             {/* QR Campus Location Simulator */}
             <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/5 p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-semibold text-cyan-200">
                   <QrCode className="h-4 w-4" />
-                  QR Location Quick-Scan (Auto-Fills Building &amp; Zone)
+                  QR
                 </span>
                 {qrCode && <span className="font-mono text-[10px] text-emerald-300">{qrCode}</span>}
               </div>
@@ -229,7 +224,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-cyan-400/35 bg-cyan-500/5 px-3.5 py-2.5 text-xs text-cyan-200 hover:bg-cyan-500/10">
               <span className="flex items-center gap-2">
                 <Upload className="h-4 w-4" />
-                {photo ? photo.name : "Upload Evidence Photograph (PNG/JPG/WEBP)"}
+                {photo ? photo.name : "Photo"}
               </span>
               <input type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
             </label>
@@ -239,20 +234,20 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
               disabled={submitting}
               className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
-              {submitting ? "Submitting & Running AI Triage..." : "Submit Campus Report"}
+              {submitting ? "Sending..." : "Submit"}
             </button>
           </form>
 
           <div className="glass-panel rounded-2xl p-5 lg:col-span-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-base font-semibold text-white">Complaint Status &amp; AI Triage</h3>
+              <h3 className="font-display text-base font-semibold text-white">Status</h3>
               <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/80 px-2.5 py-1">
                 <Search className="h-3.5 w-3.5 text-slate-400" />
                 <input
-                  placeholder="Search tracking code..."
+                  placeholder="Code..."
                   value={searchCode}
                   onChange={(e) => setSearchCode(e.target.value)}
-                  className="w-36 bg-transparent text-xs text-white outline-none"
+                  className="w-28 bg-transparent text-xs text-white outline-none"
                 />
               </div>
             </div>

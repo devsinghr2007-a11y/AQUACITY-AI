@@ -372,7 +372,7 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
                 disabled={submitting}
                 className="w-full rounded-xl bg-sky-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
               >
-                {submitting ? "Checking Department Schedule..." : "Book Classroom / Lab"}
+                {submitting ? "Checking..." : "Book"}
               </button>
             </form>
 
@@ -380,9 +380,9 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
             <div className="glass-panel space-y-4 rounded-2xl p-6 text-xs lg:col-span-7">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-base font-bold text-white">
-                  Confirmed Schedule &amp; Room Check-In Status ({selectedDate})
+                  Schedule ({selectedDate})
                 </h3>
-                <span className="font-mono text-[11px] text-slate-400">{bookings.length} reservations</span>
+                <span className="font-mono text-[11px] text-slate-400">{bookings.length}</span>
               </div>
 
               <div className="space-y-3">
@@ -451,17 +451,23 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
           {/* Clean Resource Directory */}
           <div className="glass-panel space-y-4 rounded-2xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-display text-base font-bold text-white">SVCE Facilities &amp; Equipment</h3>
+              <h3 className="font-display text-base font-bold text-white">Directory</h3>
               <div className="flex gap-1.5 text-xs">
-                {["ALL", "CLASSROOM", "LAB", "EQUIPMENT", "AUDITORIUM"].map((t) => (
+                {[
+                  { id: "ALL", label: "ALL" },
+                  { id: "CLASSROOM", label: "ROOM" },
+                  { id: "LAB", label: "LAB" },
+                  { id: "EQUIPMENT", label: "GEAR" },
+                  { id: "AUDITORIUM", label: "HALL" },
+                ].map((t) => (
                   <button
-                    key={t}
-                    onClick={() => setFilterType(t)}
+                    key={t.id}
+                    onClick={() => setFilterType(t.id)}
                     className={`rounded-lg px-3 py-1 font-mono transition ${
-                      filterType === t ? "bg-sky-500 text-slate-950 font-bold" : "bg-slate-800/80 text-slate-400 hover:text-white"
+                      filterType === t.id ? "bg-sky-500 text-slate-950 font-bold" : "bg-slate-800/80 text-slate-400 hover:text-white"
                     }`}
                   >
-                    {t}
+                    {t.label}
                   </button>
                 ))}
               </div>
@@ -491,12 +497,11 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
                       {r.live_status}
                     </span>
                   </div>
-                  <h4 className="mt-2 font-display text-sm font-bold text-white">{r.name}</h4>
-                  <p className="mt-0.5 text-slate-400">{r.building_block} · {r.capacity} seats</p>
-                  <p className="mt-1.5 text-slate-300">{r.equipment_specs}</p>
+                  <h4 className="mt-2 truncate font-display text-sm font-bold text-white">{r.name}</h4>
+                  <p className="mt-0.5 truncate text-slate-400">{r.building_block} · {r.capacity}</p>
                   {currentUser?.role === "ADMIN" && (
                     <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/60 p-2">
-                      <span className="text-[11px] font-medium text-slate-400">Total Seats:</span>
+                      <span className="text-[11px] font-medium text-slate-400">Seats</span>
                       <input
                         type="number"
                         min={1}
@@ -513,13 +518,13 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
                         onClick={() => handleSaveSeats(r.id, r.capacity)}
                         className="ml-auto rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30"
                       >
-                        {savingSeatsId === r.id ? "Saving..." : "Save Seats"}
+                        {savingSeatsId === r.id ? "..." : "Save"}
                       </button>
                     </div>
                   )}
                   <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5">
                     <span className={`font-mono ${r.utilization_pct < 38 ? "text-amber-300" : "text-sky-300"}`}>
-                      {r.utilization_pct}% Load
+                      {r.utilization_pct}%
                     </span>
                     <div className="flex gap-2">
                       <button
@@ -535,14 +540,14 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
                         }
                         className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-200 hover:border-sky-400/50"
                       >
-                        <MapPin className="h-3 w-3 text-sky-400" /> 3D Block
+                        <MapPin className="h-3 w-3 text-sky-400" /> 3D
                       </button>
                       <button
                         type="button"
                         onClick={() => setSelectedResourceId(r.id)}
                         className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/30"
                       >
-                        Reserve
+                        Book
                       </button>
                     </div>
                   </div>

@@ -331,12 +331,7 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="h-5 w-5 text-rose-400" />
-            <div>
-              <h3 className="font-display text-lg font-bold text-white">AI Water Leak Detective</h3>
-              <p className="text-xs text-slate-400">
-                Compares simulated inlet vs. outflow &amp; pressure drops to flag suspected leaking pipeline sections (never claims physical confirmation without inspection).
-              </p>
-            </div>
+            <h3 className="font-display text-lg font-bold text-white">Leaks</h3>
           </div>
           <button
             onClick={runLeakScan}
@@ -344,7 +339,7 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
             className="flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/25"
           >
             <Search className="h-3.5 w-3.5" />
-            {scanning ? "Scanning..." : "Scan Pipelines Now"}
+            {scanning ? "Scanning..." : "Scan"}
           </button>
         </div>
 
@@ -367,31 +362,23 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
                         f.suspected_leak ? "bg-rose-500/25 text-rose-200" : "bg-emerald-500/20 text-emerald-200"
                       }`}
                     >
-                      {f.suspected_leak ? `SUSPECTED LEAK (${Math.round(f.detection_confidence * 100)}% CONF)` : "NOMINAL"}
+                      {f.suspected_leak ? `LEAK ${Math.round(f.detection_confidence * 100)}%` : "OK"}
                     </span>
                   </div>
                   <p className="mt-1 font-semibold text-white">{f.pipeline_section}</p>
                   <p className="mt-1 text-slate-300">
-                    Inlet {f.inlet_lpm} L/m · Usage {f.consumption_lpm} L/m · Est. Loss:{" "}
+                    In {f.inlet_lpm} · Out {f.consumption_lpm} · Loss:{" "}
                     <strong className={f.suspected_leak ? "text-rose-300" : "text-slate-200"}>
-                      {f.estimated_loss_lpm} L/min ({f.estimated_loss_liters_per_day.toLocaleString()} L/day)
+                      {f.estimated_loss_lpm} L/m
                     </strong>
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    Affected Buildings: {f.affected_buildings.join(", ")}
-                  </p>
-                  {f.suspected_leak && (
-                    <div className="mt-2 rounded-lg border border-amber-400/25 bg-amber-500/10 p-2 text-[11px] text-amber-100">
-                      {f.disclaimer}
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
 
             {leakReport.recent_water_alerts?.length > 0 && (
               <div className="space-y-2 border-t border-white/10 pt-3">
-                <p className="text-xs font-semibold text-slate-300">Water Leak Alert Triage Actions</p>
+                <p className="text-xs font-semibold text-slate-300">Alerts</p>
                 {leakReport.recent_water_alerts.slice(0, 4).map((a: any) => (
                   <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs">
                     <div>
@@ -405,20 +392,20 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
                         onClick={() => handleAlertAction(a.id, "acknowledge")}
                         className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-white/10"
                       >
-                        Acknowledge
+                        Ack
                       </button>
                       <button
                         onClick={() => handleAlertAction(a.id, "investigate")}
                         className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] text-amber-200 hover:bg-amber-500/25"
                       >
-                        Investigate
+                        Check
                       </button>
                       <button
                         onClick={() => handleAlertAction(a.id, "resolve")}
                         className="flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 hover:bg-emerald-500/25"
                       >
                         <CheckCircle2 className="h-3 w-3" />
-                        Resolve
+                        Done
                       </button>
                     </div>
                   </div>
