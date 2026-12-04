@@ -1,21 +1,29 @@
 import json
 import math
 from datetime import datetime, timedelta, timezone
+import hashlib
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from database.models import (
     Alert,
+    AppUser,
     CampusProfile,
+    CampusResource,
     CitizenComplaint,
     GreenChampion,
     Prediction,
+    ResourceBooking,
     TelemetryRecord,
     WasteBin,
     WasteCollectionLog,
     WaterTank,
+    WorkNotification,
 )
+
+def _hash_pw(password: str) -> str:
+    return hashlib.sha256(f"svce-aquacity:{password}".encode("utf-8")).hexdigest()
 
 DATASETS_DIR = Path(__file__).resolve().parent.parent / "datasets"
 
@@ -34,6 +42,8 @@ def seed_database(db: Session, force: bool = False) -> dict:
         db.query(CitizenComplaint).delete()
         db.query(WasteBin).delete()
         db.query(WaterTank).delete()
+        db.query(WorkNotification).delete()
+        db.query(ResourceBooking).delete()
         db.commit()
 
     now = datetime.now(timezone.utc)
@@ -386,6 +396,313 @@ def seed_database(db: Session, force: bool = False) -> dict:
                     valid_reports_count=3,
                     water_saved_liters=640.0,
                     waste_sorted_kg=31.0,
+                ),
+            ]
+        )
+
+    db.commit()
+
+    # Seed verified demo accounts (Admin, Student, Workers)
+    demo_accounts = [
+        AppUser(
+            email="admin@svce.edu.in",
+            full_name="SVCE Chief Facilities Admin",
+            role="ADMIN",
+            work_type="NONE",
+            mobile_number="+919845011001",
+            department="Facilities & Infrastructure",
+            password_hash=_hash_pw("admin123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="student@svce.edu.in",
+            full_name="Aarav Mehta (1VE23CS004)",
+            role="STUDENT",
+            work_type="NONE",
+            mobile_number="+919845011002",
+            department="CSE",
+            password_hash=_hash_pw("student123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="garbage.worker@svce.edu.in",
+            full_name="Ramesh Kumar (EV Sanitation)",
+            role="WORKER",
+            work_type="GARBAGE_TAKER",
+            mobile_number="+919845022001",
+            department="Campus Waste & Sanitation",
+            password_hash=_hash_pw("worker123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="repair.worker@svce.edu.in",
+            full_name="Suresh Gowda (Plumbing & Pipe Repair)",
+            role="WORKER",
+            work_type="PLUMBER_REPAIR",
+            mobile_number="+919845022002",
+            department="Water & Pipeline Maintenance",
+            password_hash=_hash_pw("worker123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+        AppUser(
+            email="cleaning.worker@svce.edu.in",
+            full_name="Lakshmi Devi (Campus Dust & Cleaning)",
+            role="WORKER",
+            work_type="CLEANING_SANITATION",
+            mobile_number="+919845022003",
+            department="Campus Hygiene & Dust Control",
+            password_hash=_hash_pw("worker123"),
+            email_verified=True,
+            mobile_verified=True,
+            admin_approved=True,
+        ),
+    ]
+    for acc in demo_accounts:
+        if not db.query(AppUser).filter(AppUser.email == acc.email).first():
+            db.add(acc)
+
+    # Seed PS 3.2 Campus Resource Intelligence Inventory (Classrooms, Labs, Equipment, Auditoriums)
+    if db.query(CampusResource).count() == 0:
+        db.add_all(
+            [
+                CampusResource(
+                    id="RES-CLS-N101",
+                    name="Smart Lecture Hall N-101 (CSE)",
+                    resource_type="CLASSROOM",
+                    building_block="North Academic Wing",
+                    block_id_3d="svce-left-wing",
+                    capacity=72,
+                    equipment_specs="4K Interactive Smartboard, Dual Mic Array, Lecture Capture",
+                    weekly_hours_used=36.0,
+                    weekly_hours_available=45.0,
+                    status="OCCUPIED",
+                    focus_x=-12.5,
+                    focus_y=3.0,
+                    focus_z=-14.0,
+                ),
+                CampusResource(
+                    id="RES-CLS-N204",
+                    name="Tutorial Hall N-204 (ISE / Basic Science)",
+                    resource_type="CLASSROOM",
+                    building_block="North Academic Wing",
+                    block_id_3d="svce-left-wing",
+                    capacity=64,
+                    equipment_specs="Short-Throw Projector, Acoustic Panels, 64 Ergo Desks",
+                    weekly_hours_used=11.0,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=-12.5,
+                    focus_y=3.0,
+                    focus_z=-14.0,
+                ),
+                CampusResource(
+                    id="RES-CLS-E202",
+                    name="AI & Data Science Classroom E-202",
+                    resource_type="CLASSROOM",
+                    building_block="East Academic Wing",
+                    block_id_3d="svce-right-wing",
+                    capacity=68,
+                    equipment_specs="Dual Display Matrix, USB-C Desk Docks, Wi-Fi 6E",
+                    weekly_hours_used=14.0,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=19.5,
+                    focus_y=3.0,
+                    focus_z=10.5,
+                ),
+                CampusResource(
+                    id="RES-LAB-AI01",
+                    name="NVIDIA AI & Deep Learning Lab",
+                    resource_type="LAB",
+                    building_block="East Academic Wing",
+                    block_id_3d="svce-right-wing",
+                    capacity=45,
+                    equipment_specs="45x GPU Workstations, CUDA Cluster, Cooling HVAC",
+                    weekly_hours_used=39.0,
+                    weekly_hours_available=45.0,
+                    status="OCCUPIED",
+                    focus_x=19.5,
+                    focus_y=3.0,
+                    focus_z=10.5,
+                ),
+                CampusResource(
+                    id="RES-LAB-HYD",
+                    name="Civil Hydraulics & Water Testing Lab",
+                    resource_type="LAB",
+                    building_block="Center-Rear Engineering & Research Block",
+                    block_id_3d="svce-rear-block",
+                    capacity=36,
+                    equipment_specs="Flow Pipe Rig, Digital Turbidity/pH Benches, Bernoulli Testbed",
+                    weekly_hours_used=12.5,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=4.5,
+                    focus_y=3.0,
+                    focus_z=-17.5,
+                ),
+                CampusResource(
+                    id="RES-LAB-ECE",
+                    name="VLSI & Embedded IoT Lab (North Wing)",
+                    resource_type="LAB",
+                    building_block="North Academic Wing",
+                    block_id_3d="svce-left-wing",
+                    capacity=42,
+                    equipment_specs="40x FPGA/ESP32 Kits, Digital Storage Oscilloscopes",
+                    weekly_hours_used=15.0,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=-12.5,
+                    focus_y=3.0,
+                    focus_z=-14.0,
+                ),
+                CampusResource(
+                    id="RES-EQP-3DP",
+                    name="Industrial SLA/FDM 3D Printer Pod (4 Units)",
+                    resource_type="EQUIPMENT",
+                    building_block="Center-Rear Engineering & Research Block",
+                    block_id_3d="svce-rear-block",
+                    capacity=12,
+                    equipment_specs="4x Bambu/Prusa Additive Manufacturing Rigs + Curing Station",
+                    weekly_hours_used=9.0,
+                    weekly_hours_available=40.0,
+                    status="AVAILABLE",
+                    focus_x=4.5,
+                    focus_y=3.0,
+                    focus_z=-17.5,
+                ),
+                CampusResource(
+                    id="RES-EQP-WQK",
+                    name="Portable Water Quality & Leak Acoustic Kit",
+                    resource_type="EQUIPMENT",
+                    building_block="Central Library & Resource Hall",
+                    block_id_3d="svce-library",
+                    capacity=8,
+                    equipment_specs="Ultrasonic Flow Logger, Handheld DO/pH Probe, Acoustic Stethoscope",
+                    weekly_hours_used=8.0,
+                    weekly_hours_available=40.0,
+                    status="AVAILABLE",
+                    focus_x=18.0,
+                    focus_y=3.0,
+                    focus_z=-5.0,
+                ),
+                CampusResource(
+                    id="RES-AUD-PYR",
+                    name="SVCE Pyramid Seminar Hall & Auditorium",
+                    resource_type="AUDITORIUM",
+                    building_block="SVCE Pyramid Block",
+                    block_id_3d="svce-pyramid",
+                    capacity=280,
+                    equipment_specs="Line-Array PA, 4K Laser Projection, Livestream Switcher",
+                    weekly_hours_used=28.0,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=6.5,
+                    focus_y=4.0,
+                    focus_z=0.0,
+                ),
+                CampusResource(
+                    id="RES-CLS-LIB",
+                    name="Central Library Collaborative Seminar Pod",
+                    resource_type="CLASSROOM",
+                    building_block="Central Library & Resource Hall",
+                    block_id_3d="svce-library",
+                    capacity=32,
+                    equipment_specs="Glass Soundproof Enclosure, Dual Whiteboards, Fiber Uplink",
+                    weekly_hours_used=10.0,
+                    weekly_hours_available=45.0,
+                    status="AVAILABLE",
+                    focus_x=18.0,
+                    focus_y=3.0,
+                    focus_z=-5.0,
+                ),
+            ]
+        )
+
+    today_str = now.strftime("%Y-%m-%d")
+    if db.query(ResourceBooking).count() == 0:
+        db.add_all(
+            [
+                ResourceBooking(
+                    booking_code="BK-2026-0101",
+                    resource_id="RES-CLS-N101",
+                    resource_name="Smart Lecture Hall N-101 (CSE)",
+                    booked_by_email="faculty.cse@svce.edu.in",
+                    booked_by_name="Prof. Deepa N (CSE)",
+                    booked_by_role="ADMIN",
+                    department="CSE",
+                    purpose="Operating Systems Core Lecture (Sec A)",
+                    booking_date=today_str,
+                    start_time="09:00",
+                    end_time="11:00",
+                    attendees_count=64,
+                    status="CONFIRMED",
+                ),
+                ResourceBooking(
+                    booking_code="BK-2026-0102",
+                    resource_id="RES-LAB-AI01",
+                    resource_name="NVIDIA AI & Deep Learning Lab",
+                    booked_by_email="student@svce.edu.in",
+                    booked_by_name="Aarav Mehta (1VE23CS004)",
+                    booked_by_role="STUDENT",
+                    department="CSE",
+                    purpose="Hackathon Model Training & CUDA Lab Practice",
+                    booking_date=today_str,
+                    start_time="14:00",
+                    end_time="16:00",
+                    attendees_count=38,
+                    status="CONFIRMED",
+                ),
+            ]
+        )
+
+    if db.query(WorkNotification).count() == 0:
+        db.add_all(
+            [
+                WorkNotification(
+                    notification_code="WN-BIN03-INIT",
+                    event_type="BIN_FULL",
+                    title="Full Garbage Bin Alert: BIN-03 (97.9% Wet Waste)",
+                    description="Amphitheatre & Canteen Wet Waste Hub reached 97.9% overflow capacity. Awaiting Admin/Owner approval to dispatch Garbage Taker.",
+                    entity_id="BIN-03",
+                    entity_type="waste_bin",
+                    zone="Amphitheatre & Central Courtyard",
+                    block_id_3d="svce-amphitheatre",
+                    focus_x=-12.0,
+                    focus_y=1.5,
+                    focus_z=9.8,
+                    severity="CRITICAL",
+                    target_role="WORKER",
+                    target_work_type="GARBAGE_TAKER",
+                    approval_status="PENDING_ADMIN_APPROVAL",
+                    task_status="OPEN",
+                    data_source="VIRTUAL_IOT_SIMULATOR",
+                ),
+                WorkNotification(
+                    notification_code="WN-LEAK04-INIT",
+                    event_type="WATER_LEAK",
+                    title="Suspected Sump/Pipe Leakage: TANK-04 (32.0 L/min)",
+                    description="SVCE Courtyard Underground Sump Tank shows simulated leakage signature (32.0 L/min drop). Needs Admin approval to notify Plumbing Repair team with 3D pinpoint.",
+                    entity_id="TANK-04",
+                    entity_type="water_tank",
+                    zone="Amphitheatre & Central Courtyard",
+                    block_id_3d="svce-amphitheatre",
+                    focus_x=-22.5,
+                    focus_y=1.2,
+                    focus_z=6.0,
+                    severity="WARNING",
+                    target_role="WORKER",
+                    target_work_type="PLUMBER_REPAIR",
+                    approval_status="PENDING_ADMIN_APPROVAL",
+                    task_status="OPEN",
+                    data_source="VIRTUAL_IOT_SIMULATOR",
                 ),
             ]
         )

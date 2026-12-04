@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from sklearn.linear_model import Ridge
 from sqlalchemy.orm import Session
 
-from database.models import Alert, TelemetryRecord, WasteBin, WaterTank
+from backend.services.notification_helpers import ensure_leak_work_notification
+from database.models import Alert, TelemetryRecord, WasteBin, WaterTank, WorkNotification
 from database.session import get_db
 
 router = APIRouter(prefix="/api", tags=["Water & Scenario Intelligence"])
@@ -63,6 +64,8 @@ def scan_suspected_leaks(db: Session = Depends(get_db)):
         # Indirect/simulation anomaly scoring
         pressure_deficit = max(0.0, 3.2 - t.pressure_bar)
         suspected = t.is_leaking or (pressure_deficit > 0.65 and net_lpm < -25.0)
+        if t.is_leaking:
+            ensure_leak_work_notification(db, t)
         est_loss_lpm = round(t.leakage_rate_lpm if t.is_leaking else (pressure_deficit * 18.0 if suspected else 0.0), 1)
         confidence = 0.89 if t.is_leaking else (0.64 if suspected else 0.12)
 
@@ -98,6 +101,7 @@ def scan_suspected_leaks(db: Session = Depends(get_db)):
             }
         )
 
+    db.commit()
     return {
         "scanned_at": datetime.now(timezone.utc).isoformat(),
         "data_source": "VIRTUAL_IOT_SIMULATOR",
@@ -136,6 +140,14 @@ def act_on_leak_alert(alert_id: int, payload: LeakActionRequest, db: Session = D
                 tank.is_leaking = False
                 tank.leakage_rate_lpm = 0.0
                 tank.simulation_mode = "normal"
+            for wn in (
+                db.query(WorkNotification)
+                .filter(WorkNotification.entity_id == alert.entity_id, WorkNotification.event_type == "WATER_LEAK", WorkNotification.task_status != "COMPLETED")
+                .all()
+            ):
+                wn.task_status = "COMPLETED"
+                wn.completed_by = payload.actor
+                wn.completed_at = datetime.now(timezone.utc)
     alert.acknowledged_by = payload.actor
     alert.acknowledged_at = datetime.now(timezone.utc)
     db.commit()

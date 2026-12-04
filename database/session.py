@@ -70,6 +70,7 @@ def init_db() -> None:
             "ALTER TABLE citizen_complaints ADD COLUMN ai_recommendation TEXT",
             "ALTER TABLE citizen_complaints ADD COLUMN qr_location_code VARCHAR(64)",
             "ALTER TABLE citizen_complaints ADD COLUMN assigned_team VARCHAR(96)",
+            "ALTER TABLE water_tanks ADD COLUMN auto_shutoff_triggered BOOLEAN DEFAULT 0",
         ):
             try:
                 conn.execute(text(ddl))

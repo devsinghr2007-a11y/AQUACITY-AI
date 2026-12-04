@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Bot, CheckCircle2, FileImage, MapPin, QrCode, Search, ShieldCheck, Upload } from "lucide-react";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
-import type { CitizenComplaint } from "../types/aquacity";
+import type { AuthUser, CitizenComplaint } from "../types/aquacity";
 
 interface CitizenPortalViewProps {
   complaints: CitizenComplaint[];
+  currentUser?: AuthUser | null;
   onSubmitComplaint: (formData: FormData) => Promise<CitizenComplaint>;
   onVerifyComplaint: (id: number, status: string, notes: string, assignedTeam?: string) => Promise<void>;
 }
@@ -19,13 +20,17 @@ const QR_PRESETS = [
 
 export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
   complaints,
+  currentUser = null,
   onSubmitComplaint,
   onVerifyComplaint,
 }) => {
+  const isStudentMode = currentUser?.role === "STUDENT";
   const [tab, setTab] = useState<"citizen" | "admin">("citizen");
-  const [citizenName, setCitizenName] = useState("");
-  const [contactInfo, setContactInfo] = useState("");
-  const [category, setCategory] = useState<CitizenComplaint["category"]>("WATER_LEAKAGE");
+  const [citizenName, setCitizenName] = useState(currentUser?.name || "");
+  const [contactInfo, setContactInfo] = useState(currentUser?.email || "");
+  const [category, setCategory] = useState<CitizenComplaint["category"]>(
+    isStudentMode ? "OVERFLOWING_BIN" : "WATER_LEAKAGE"
+  );
   const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL">("HIGH");
   const [qrCode, setQrCode] = useState("");
   const [zone, setZone] = useState(QR_PRESETS[0].zone);
@@ -81,29 +86,35 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">QR-Based Student &amp; Staff Complaint Portal</h2>
+          <h2 className="font-display text-2xl font-bold text-white">
+            {isStudentMode ? "Student Garbage, Dust & Sanitation Complaint Portal" : "QR-Based Student & Staff Complaint Portal"}
+          </h2>
           <p className="text-sm text-slate-400">
-            Scan a campus QR location tag to auto-fill SVCE building coordinates, submit issues with evidence photos, and track 5-stage AI-triaged resolution.
+            {isStudentMode
+              ? "Report overflowing garbage bins, dust buildup, or uncollected waste across SVCE blocks using QR tags."
+              : "Scan a campus QR location tag to auto-fill SVCE building coordinates, submit issues with evidence photos, and track 5-stage AI-triaged resolution."}
           </p>
         </div>
-        <div className="flex rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
-          <button
-            onClick={() => setTab("citizen")}
-            className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
-              tab === "citizen" ? "bg-cyan-500/25 text-cyan-200" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            QR Report &amp; Tracking
-          </button>
-          <button
-            onClick={() => setTab("admin")}
-            className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
-              tab === "admin" ? "bg-purple-500/25 text-purple-200" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Admin Verification ({complaints.filter((c) => c.status === "SUBMITTED").length})
-          </button>
-        </div>
+        {!isStudentMode && (
+          <div className="flex rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
+            <button
+              onClick={() => setTab("citizen")}
+              className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
+                tab === "citizen" ? "bg-cyan-500/25 text-cyan-200" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              QR Report &amp; Tracking
+            </button>
+            <button
+              onClick={() => setTab("admin")}
+              className={`rounded-lg px-3.5 py-1.5 font-semibold transition ${
+                tab === "admin" ? "bg-purple-500/25 text-purple-200" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Admin Verification ({complaints.filter((c) => c.status === "SUBMITTED").length})
+            </button>
+          </div>
+        )}
       </div>
 
       {tab === "citizen" ? (
@@ -168,12 +179,12 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                 onChange={(e) => setCategory(e.target.value as CitizenComplaint["category"])}
                 className="rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
               >
-                <option value="WATER_LEAKAGE">Water Leakage</option>
-                <option value="WATER_WASTAGE">Water Wastage</option>
-                <option value="WATER_SHORTAGE">Empty Tank / Shortage</option>
-                <option value="OVERFLOWING_BIN">Overflowing Dustbin</option>
-                <option value="UNCOLLECTED_WASTE">Uncollected Waste</option>
-                <option value="SANITATION_OTHER">Campus Sanitation</option>
+                {!isStudentMode && <option value="WATER_LEAKAGE">Water Leakage</option>}
+                {!isStudentMode && <option value="WATER_WASTAGE">Water Wastage</option>}
+                {!isStudentMode && <option value="WATER_SHORTAGE">Empty Tank / Shortage</option>}
+                <option value="OVERFLOWING_BIN">Overflowing Garbage Bin</option>
+                <option value="UNCOLLECTED_WASTE">Uncollected Waste &amp; Garbage</option>
+                <option value="SANITATION_OTHER">Dust &amp; Campus Sanitation</option>
               </select>
               <select
                 value={priority}

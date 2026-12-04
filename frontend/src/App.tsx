@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
 import { api, createLiveWebSocket } from "./api/client";
+import { AuthPortalModal } from "./components/AuthPortalModal";
 import { NotificationCenter } from "./components/NotificationCenter";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
@@ -10,7 +11,9 @@ import type {
   AnalyticsOverview,
   AppNotification,
   ApprovalRequestItem,
+  AuthUser,
   CitizenComplaint,
+  FocusTarget3D,
   PredictionItem,
   SystemHealth,
   TankSimAction,
@@ -18,9 +21,12 @@ import type {
   WasteBin,
   WasteCollectionLog,
   WaterTank,
+  WorkNotificationItem,
+  WorkerProfileItem,
 } from "./types/aquacity";
 import { AlertsView } from "./views/AlertsView";
 import { AnalyticsView } from "./views/AnalyticsView";
+import { CampusResourcesView } from "./views/CampusResourcesView";
 import { ChatbotView } from "./views/ChatbotView";
 import { CitizenPortalView } from "./views/CitizenPortalView";
 import { DashboardView } from "./views/DashboardView";
@@ -35,6 +41,7 @@ import { SustainabilityView } from "./views/SustainabilityView";
 import { TankSimulatorView } from "./views/TankSimulatorView";
 import { WasteManagementView } from "./views/WasteManagementView";
 import { WhatIfSimulatorView } from "./views/WhatIfSimulatorView";
+import { WorkerPortalView } from "./views/WorkerPortalView";
 
 export function App() {
   const [activeView, setActiveView] = useState<ViewKey>("dashboard");
@@ -50,17 +57,52 @@ export function App() {
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
   const [complaints, setComplaints] = useState<CitizenComplaint[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null);
+  const [workNotifications, setWorkNotifications] = useState<WorkNotificationItem[]>([]);
+  const [workers, setWorkers] = useState<WorkerProfileItem[]>([]);
 
   const [selectedTankId, setSelectedTankId] = useState<string>("TANK-01");
+  const [focusTarget, setFocusTarget] = useState<FocusTarget3D | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [runningAgents, setRunningAgents] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<{ email: string; role: string; name: string } | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
+    try {
+      const saved = localStorage.getItem("svce_aquacity_user");
+      return saved ? (JSON.parse(saved) as AuthUser) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authInitialPortal, setAuthInitialPortal] = useState<"ADMIN" | "STUDENT" | "WORKER">("WORKER");
 
   const [toasts, setToasts] = useState<AppNotification[]>([]);
   const [notifHistory, setNotifHistory] = useState<AppNotification[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const handleAuthChange = useCallback((user: AuthUser | null) => {
+    setCurrentUser(user);
+    if (user) {
+      localStorage.setItem("svce_aquacity_user", JSON.stringify(user));
+      if (user.role === "STUDENT") setActiveView("campus-resources");
+      else if (user.role === "WORKER") setActiveView("worker-portal");
+      else setActiveView("dashboard");
+    } else {
+      localStorage.removeItem("svce_aquacity_user");
+      setActiveView("dashboard");
+    }
+  }, []);
+
+  // Enforce strict view scoping whenever logged in as STUDENT or WORKER
+  useEffect(() => {
+    if (!currentUser) return;
+    if (currentUser.role === "STUDENT" && !["campus-resources", "citizen-portal"].includes(activeView)) {
+      setActiveView("campus-resources");
+    } else if (currentUser.role === "WORKER" && !["worker-portal", "settings"].includes(activeView)) {
+      setActiveView("worker-portal");
+    }
+  }, [currentUser, activeView]);
 
   const pushNotification = useCallback(
     (title: string, message: string, severity: AppNotification["severity"] = "info") => {
@@ -82,7 +124,7 @@ export function App() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [h, t, b, wh, al, pr, ex, ap, co, an] = await Promise.all([
+      const [h, t, b, wh, al, pr, ex, ap, co, an, wn, wk] = await Promise.all([
         api.getHealth(),
         api.getTanks(),
         api.getBins(),
@@ -93,6 +135,8 @@ export function App() {
         api.getApprovals(),
         api.getComplaints(),
         api.getAnalytics(),
+        api.getWorkNotifications().catch(() => []),
+        api.getWorkersDirectory().catch(() => []),
       ]);
       setHealth(h);
       setTanks(t);
@@ -104,6 +148,8 @@ export function App() {
       setApprovals(ap);
       setComplaints(co);
       setAnalytics(an);
+      setWorkNotifications(wn);
+      setWorkers(wk);
       setApiError(null);
     } catch (err: any) {
       setApiError(err.message || "Unable to reach AquaCity FastAPI backend.");
@@ -227,6 +273,43 @@ export function App() {
     }
   };
 
+  const handleApproveWorkNotification = async (id: number, workerEmail?: string, workerName?: string) => {
+    try {
+      const updated = await api.approveWorkNotification(id, {
+        admin_name: currentUser?.name || "SVCE Facilities Admin",
+        assigned_worker_email: workerEmail,
+        assigned_worker_name: workerName,
+      });
+      pushNotification(
+        "Dispatched to Worker",
+        `Admin approved ${updated.notification_code} (${updated.target_work_type.replace(/_/g, " ")})`,
+        "success"
+      );
+      await refreshAll();
+    } catch (err: any) {
+      pushNotification("Dispatch Error", err.message, "critical");
+    }
+  };
+
+  const handleRejectWorkNotification = async (id: number) => {
+    try {
+      await api.rejectWorkNotification(id);
+      pushNotification("Notification Dismissed", "Marked dismissed by Admin.", "info");
+      await refreshAll();
+    } catch (err: any) {
+      pushNotification("Dismiss Error", err.message, "critical");
+    }
+  };
+
+  const handleLocateIn3D = (target: FocusTarget3D) => {
+    setFocusTarget(target);
+    if (!currentUser || currentUser.role === "ADMIN") {
+      setActiveView("digital-twin");
+    } else if (currentUser.role === "STUDENT") {
+      pushNotification("SVCE 3D Block Reference", `Located: ${target.label}`, "info");
+    }
+  };
+
   const handleSubmitComplaint = async (fd: FormData) => {
     const created = await api.submitComplaint(fd);
     pushNotification("Citizen Report Received", `Tracking Code: ${created.tracking_code}`, "info");
@@ -255,6 +338,19 @@ export function App() {
     }
   };
 
+  const pendingDispatchCount = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL").length;
+  const workerTaskCount =
+    currentUser?.role === "WORKER"
+      ? workNotifications.filter(
+          (w) =>
+            w.approval_status === "DISPATCHED" &&
+            w.task_status !== "COMPLETED" &&
+            (w.target_work_type === currentUser.work_type ||
+              w.target_work_type === "ALL" ||
+              (currentUser.work_type === "CLEANING_SANITATION" && w.target_work_type === "GARBAGE_TAKER"))
+        ).length
+      : 0;
+
   return (
     <div className="cyber-grid-bg flex min-h-screen gap-4 p-3 md:p-5">
       {/* Desktop Sidebar */}
@@ -265,6 +361,13 @@ export function App() {
             onSelect={setActiveView}
             criticalAlerts={health?.summary.critical_alerts ?? 0}
             pendingApprovals={health?.summary.pending_approvals ?? 0}
+            pendingDispatches={pendingDispatchCount}
+            workerTaskCount={workerTaskCount}
+            currentUser={currentUser}
+            onOpenAuth={() => {
+              setAuthInitialPortal("WORKER");
+              setAuthModalOpen(true);
+            }}
           />
         </div>
       </div>
@@ -281,6 +384,14 @@ export function App() {
               }}
               criticalAlerts={health?.summary.critical_alerts ?? 0}
               pendingApprovals={health?.summary.pending_approvals ?? 0}
+              pendingDispatches={pendingDispatchCount}
+              workerTaskCount={workerTaskCount}
+              currentUser={currentUser}
+              onOpenAuth={() => {
+                setMobileMenuOpen(false);
+                setAuthInitialPortal("WORKER");
+                setAuthModalOpen(true);
+              }}
             />
           </div>
         </div>
@@ -300,6 +411,12 @@ export function App() {
               health={health}
               wsConnected={wsConnected}
               notificationCount={notifHistory.length}
+              currentUser={currentUser}
+              onOpenAuth={(portal) => {
+                setAuthInitialPortal(portal || "WORKER");
+                setAuthModalOpen(true);
+              }}
+              onLogout={() => handleAuthChange(null)}
               onToggleNotifications={() => setDrawerOpen(true)}
               onToggleSimulation={handleToggleSimulation}
               onRefresh={refreshAll}
@@ -335,11 +452,30 @@ export function App() {
             <DigitalTwinView
               tanks={tanks}
               bins={bins}
+              focusTarget={focusTarget}
+              onClearFocusTarget={() => setFocusTarget(null)}
               onNavigate={setActiveView}
               onCollectBin={handleCollectBin}
               onSelectTankForSim={setSelectedTankId}
               onSimulateTank={handleSimulateTank}
               busyAction={busyAction}
+            />
+          )}
+          {activeView === "campus-resources" && (
+            <CampusResourcesView
+              currentUser={currentUser}
+              onLocateIn3D={handleLocateIn3D}
+              onNotify={pushNotification}
+            />
+          )}
+          {activeView === "worker-portal" && currentUser?.role === "WORKER" && (
+            <WorkerPortalView
+              currentUser={currentUser}
+              tanks={tanks}
+              bins={bins}
+              onRefresh={refreshAll}
+              onNavigate={setActiveView}
+              onNotify={pushNotification}
             />
           )}
           {activeView === "tank-simulator" && (
@@ -378,6 +514,7 @@ export function App() {
           {activeView === "citizen-portal" && (
             <CitizenPortalView
               complaints={complaints}
+              currentUser={currentUser}
               onSubmitComplaint={handleSubmitComplaint}
               onVerifyComplaint={handleVerifyComplaint}
             />
@@ -387,19 +524,39 @@ export function App() {
             <ReportsView health={health} tanks={tanks} bins={bins} predictions={predictions} />
           )}
           {activeView === "alerts" && (
-            <AlertsView alerts={alerts} onAcknowledge={handleAcknowledgeAlert} onApprove={handleApproveAlert} />
+            <AlertsView
+              alerts={alerts}
+              workNotifications={workNotifications}
+              workers={workers}
+              onAcknowledge={handleAcknowledgeAlert}
+              onApprove={handleApproveAlert}
+              onApproveWorkNotification={handleApproveWorkNotification}
+              onRejectWorkNotification={handleRejectWorkNotification}
+              onInspect3D={handleLocateIn3D}
+            />
           )}
           {activeView === "analytics" && <AnalyticsView analytics={analytics} />}
           {activeView === "settings" && (
             <SettingsView
               health={health}
               currentUser={currentUser}
-              onAuthChange={setCurrentUser}
+              onAuthChange={handleAuthChange}
+              onOpenAuthModal={(portal) => {
+                setAuthInitialPortal(portal || "WORKER");
+                setAuthModalOpen(true);
+              }}
               onRefresh={refreshAll}
             />
           )}
         </main>
       </div>
+
+      <AuthPortalModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={handleAuthChange}
+        initialPortal={authInitialPortal}
+      />
 
       <NotificationCenter
         toasts={toasts}

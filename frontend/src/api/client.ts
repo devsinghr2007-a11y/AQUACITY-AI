@@ -5,11 +5,14 @@ import type {
   ApprovalRequestItem,
   CitizenComplaint,
   PredictionItem,
+  ResourceBookingItem,
   SystemHealth,
   TankSimAction,
   WasteBin,
   WasteCollectionLog,
   WaterTank,
+  WorkNotificationItem,
+  WorkerProfileItem,
 } from "../types/aquacity";
 
 const API_BASE = "";
@@ -214,6 +217,113 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+  sendOtp: (target: string, channel: "EMAIL" | "MOBILE", purpose: "REGISTER" | "LOGIN" = "REGISTER") =>
+    request<Record<string, any>>("/api/auth/send-otp", {
+      method: "POST",
+      body: JSON.stringify({ target, channel, purpose }),
+    }),
+  verifyOtp: (target: string, channel: "EMAIL" | "MOBILE", otp_code: string) =>
+    request<{ verified: boolean; target: string; channel: string }>("/api/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ target, channel, otp_code }),
+    }),
+  registerWorker: (payload: {
+    full_name: string;
+    work_type: string;
+    mobile_number: string;
+    email: string;
+    password: string;
+    department?: string;
+    email_otp?: string;
+    mobile_otp?: string;
+  }) =>
+    request<{ access_token: string; token_type: string; user: Record<string, any> }>("/api/auth/register-worker", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  registerStudent: (payload: {
+    full_name: string;
+    department: string;
+    mobile_number: string;
+    email: string;
+    password: string;
+    email_otp?: string;
+    mobile_otp?: string;
+  }) =>
+    request<{ access_token: string; token_type: string; user: Record<string, any> }>("/api/auth/register-student", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // PS 3.2 Campus Resource Intelligence & Conflict-Free Booking
+  getCampusResources: (resourceType?: string, date?: string) => {
+    const params = new URLSearchParams();
+    if (resourceType) params.set("resource_type", resourceType);
+    if (date) params.set("date", date);
+    const qs = params.toString();
+    return request<Record<string, any>>(`/api/resources${qs ? `?${qs}` : ""}`);
+  },
+  getResourceBookings: (filters?: { booking_date?: string; resource_id?: string; booked_by_email?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.booking_date) params.set("booking_date", filters.booking_date);
+    if (filters?.resource_id) params.set("resource_id", filters.resource_id);
+    if (filters?.booked_by_email) params.set("booked_by_email", filters.booked_by_email);
+    const qs = params.toString();
+    return request<ResourceBookingItem[]>(`/api/resources/bookings${qs ? `?${qs}` : ""}`);
+  },
+  createResourceBooking: (payload: {
+    resource_id: string;
+    booked_by_email: string;
+    booked_by_name: string;
+    booked_by_role: string;
+    department: string;
+    purpose: string;
+    booking_date: string;
+    start_time: string;
+    end_time: string;
+    attendees_count: number;
+  }) =>
+    request<Record<string, any>>("/api/resources/bookings", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  cancelResourceBooking: (bookingId: number) =>
+    request<Record<string, any>>(`/api/resources/bookings/${bookingId}/cancel`, { method: "POST" }),
+
+  // Admin Approval & Worker Task Dispatch Notifications
+  getWorkNotifications: (filters?: {
+    work_type?: string;
+    approval_status?: string;
+    target_role?: string;
+    task_status?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.work_type) params.set("work_type", filters.work_type);
+    if (filters?.approval_status) params.set("approval_status", filters.approval_status);
+    if (filters?.target_role) params.set("target_role", filters.target_role);
+    if (filters?.task_status) params.set("task_status", filters.task_status);
+    const qs = params.toString();
+    return request<WorkNotificationItem[]>(`/api/work-notifications${qs ? `?${qs}` : ""}`);
+  },
+  approveWorkNotification: (
+    id: number,
+    payload: { admin_name?: string; assigned_worker_email?: string; assigned_worker_name?: string; note?: string }
+  ) =>
+    request<WorkNotificationItem>(`/api/work-notifications/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  rejectWorkNotification: (id: number) =>
+    request<WorkNotificationItem>(`/api/work-notifications/${id}/reject`, { method: "POST" }),
+  completeWorkNotification: (
+    id: number,
+    payload: { worker_name: string; worker_email?: string; resolution_note?: string }
+  ) =>
+    request<{ notification: WorkNotificationItem; action_summary: string }>(`/api/work-notifications/${id}/complete`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getWorkersDirectory: () => request<WorkerProfileItem[]>("/api/work-notifications/workers/directory"),
 };
 
 export function createLiveWebSocket(onMessage: (data: Record<string, any>) => void, onStatus: (connected: boolean) => void) {

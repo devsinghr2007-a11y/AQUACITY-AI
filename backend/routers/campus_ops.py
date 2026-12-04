@@ -13,8 +13,10 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
+from backend.services.otp_service import has_verified_otp, issue_otp, verify_otp_code
 from database.models import (
     Alert,
+    AppUser,
     CampusProfile,
     CitizenComplaint,
     GreenChampion,
@@ -23,20 +25,54 @@ from database.models import (
     WasteCollectionLog,
     WaterTank,
 )
+from database.seed import _hash_pw
 from database.session import get_db
 
 router = APIRouter(prefix="/api", tags=["Campus Operations, Sustainability, Finance & Auth"])
 
 AUTH_SECRET = os.getenv("AQUACITY_AUTH_SECRET", "svce-aquacity-demo-secret-key")
 DEMO_USERS = {
-    "admin@svce.edu.in": {"password": "admin123", "role": "ADMIN", "name": "SVCE Chief Facilities Admin", "department": "Facilities & Infrastructure"},
-    "student@svce.edu.in": {"password": "student123", "role": "STUDENT", "name": "Aarav Mehta (1VE23CS004)", "department": "CSE"},
+    "admin@svce.edu.in": {"password": "admin123", "role": "ADMIN", "name": "SVCE Chief Facilities Admin", "department": "Facilities & Infrastructure", "work_type": "NONE"},
+    "student@svce.edu.in": {"password": "student123", "role": "STUDENT", "name": "Aarav Mehta (1VE23CS004)", "department": "CSE", "work_type": "NONE"},
 }
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+
+class OtpSendRequest(BaseModel):
+    target: str = Field(min_length=4, max_length=160)
+    channel: str = Field(pattern="^(EMAIL|MOBILE)$")
+    purpose: str = Field(default="REGISTER", pattern="^(REGISTER|LOGIN)$")
+
+
+class OtpVerifyRequest(BaseModel):
+    target: str = Field(min_length=4, max_length=160)
+    channel: str = Field(pattern="^(EMAIL|MOBILE)$")
+    otp_code: str = Field(min_length=4, max_length=12)
+
+
+class WorkerRegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    work_type: str = Field(pattern="^(GARBAGE_TAKER|PLUMBER_REPAIR|CLEANING_SANITATION|CAMPUS_MAINTENANCE)$")
+    mobile_number: str = Field(min_length=8, max_length=24)
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=4, max_length=80)
+    department: str = Field(default="Campus Operations", max_length=80)
+    email_otp: str = ""
+    mobile_otp: str = ""
+
+
+class StudentRegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    department: str = Field(default="CSE", max_length=80)
+    mobile_number: str = Field(min_length=8, max_length=24)
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=4, max_length=80)
+    email_otp: str = ""
+    mobile_otp: str = ""
 
 
 class FinanceCalcRequest(BaseModel):
@@ -63,33 +99,177 @@ class CampusCreateRequest(BaseModel):
     water_capacity_liters: float = Field(default=140000.0, ge=5000.0, le=2000000.0)
 
 
-def _sign_token(email: str, role: str, name: str) -> str:
-    payload = f"{email}|{role}|{name}"
+def _sign_token(email: str, role: str, name: str, work_type: str = "NONE") -> str:
+    payload = f"{email}|{role}|{name}|{work_type}"
     sig = hmac.new(AUTH_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     return f"{payload}|{sig}"
 
 
 def _verify_token(token: str) -> dict | None:
     parts = token.split("|")
-    if len(parts) != 4:
+    if len(parts) == 5:
+        email, role, name, work_type, sig = parts
+        payload = f"{email}|{role}|{name}|{work_type}"
+    elif len(parts) == 4:
+        email, role, name, sig = parts
+        work_type = "NONE"
+        payload = f"{email}|{role}|{name}"
+    else:
         return None
-    email, role, name, sig = parts
-    expected = hmac.new(AUTH_SECRET.encode("utf-8"), f"{email}|{role}|{name}".encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    expected = hmac.new(AUTH_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     if hmac.compare_digest(sig, expected):
-        return {"email": email, "role": role, "name": name}
+        return {"email": email, "role": role, "name": name, "work_type": work_type}
     return None
 
 
-@router.post("/auth/login", response_model=dict)
-def login(payload: LoginRequest):
-    user = DEMO_USERS.get(payload.email.strip().lower())
-    if not user or user["password"] != payload.password:
-        raise HTTPException(status_code=401, detail="Invalid campus credentials.")
-    token = _sign_token(payload.email.strip().lower(), user["role"], user["name"])
+@router.post("/auth/send-otp", response_model=dict)
+def send_auth_otp(payload: OtpSendRequest, db: Session = Depends(get_db)):
+    return issue_otp(db, target=payload.target, channel=payload.channel, purpose=payload.purpose)
+
+
+@router.post("/auth/verify-otp", response_model=dict)
+def verify_auth_otp(payload: OtpVerifyRequest, db: Session = Depends(get_db)):
+    ok = verify_otp_code(db, target=payload.target, channel=payload.channel, otp_code=payload.otp_code, consume=True)
+    if not ok:
+        raise HTTPException(status_code=400, detail=f"Invalid or expired {payload.channel.lower()} OTP code.")
+    return {"verified": True, "target": payload.target.strip(), "channel": payload.channel}
+
+
+def _ensure_email_and_mobile_verified(db: Session, email: str, mobile: str, email_otp: str, mobile_otp: str) -> None:
+    email_ok = has_verified_otp(db, email, "EMAIL")
+    if not email_ok and email_otp:
+        email_ok = verify_otp_code(db, email, "EMAIL", email_otp, consume=True)
+    if not email_ok:
+        raise HTTPException(status_code=400, detail="Email OTP verification required. Request & enter your Email OTP first.")
+
+    mobile_ok = has_verified_otp(db, mobile, "MOBILE")
+    if not mobile_ok and mobile_otp:
+        mobile_ok = verify_otp_code(db, mobile, "MOBILE", mobile_otp, consume=True)
+    if not mobile_ok:
+        raise HTTPException(status_code=400, detail="Mobile number OTP verification required. Request & enter your Mobile OTP first.")
+
+
+@router.post("/auth/register-worker", response_model=dict)
+def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db)):
+    clean_email = payload.email.strip().lower()
+    clean_mobile = payload.mobile_number.strip()
+    if db.query(AppUser).filter(AppUser.email == clean_email).first():
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
+
+    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+
+    user = AppUser(
+        email=clean_email,
+        full_name=payload.full_name.strip(),
+        role="WORKER",
+        work_type=payload.work_type,
+        mobile_number=clean_mobile,
+        department=payload.department,
+        password_hash=_hash_pw(payload.password),
+        email_verified=True,
+        mobile_verified=True,
+        admin_approved=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = _sign_token(user.email, user.role, user.full_name, user.work_type)
     return {
         "access_token": token,
         "token_type": "bearer",
-        "user": {"email": payload.email.strip().lower(), "role": user["role"], "name": user["name"], "department": user["department"]},
+        "user": {
+            "email": user.email,
+            "role": user.role,
+            "work_type": user.work_type,
+            "name": user.full_name,
+            "mobile_number": user.mobile_number,
+            "department": user.department,
+            "email_verified": user.email_verified,
+            "mobile_verified": user.mobile_verified,
+        },
+    }
+
+
+@router.post("/auth/register-student", response_model=dict)
+def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_db)):
+    clean_email = payload.email.strip().lower()
+    clean_mobile = payload.mobile_number.strip()
+    if db.query(AppUser).filter(AppUser.email == clean_email).first():
+        raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
+
+    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+
+    user = AppUser(
+        email=clean_email,
+        full_name=payload.full_name.strip(),
+        role="STUDENT",
+        work_type="NONE",
+        mobile_number=clean_mobile,
+        department=payload.department,
+        password_hash=_hash_pw(payload.password),
+        email_verified=True,
+        mobile_verified=True,
+        admin_approved=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = _sign_token(user.email, user.role, user.full_name, "NONE")
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "email": user.email,
+            "role": user.role,
+            "work_type": "NONE",
+            "name": user.full_name,
+            "mobile_number": user.mobile_number,
+            "department": user.department,
+            "email_verified": user.email_verified,
+            "mobile_verified": user.mobile_verified,
+        },
+    }
+
+
+@router.post("/auth/login", response_model=dict)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    clean_email = payload.email.strip().lower()
+    db_user = db.query(AppUser).filter(AppUser.email == clean_email).first()
+    if db_user:
+        if db_user.password_hash != _hash_pw(payload.password):
+            raise HTTPException(status_code=401, detail="Invalid campus credentials.")
+        token = _sign_token(db_user.email, db_user.role, db_user.full_name, db_user.work_type)
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {
+                "email": db_user.email,
+                "role": db_user.role,
+                "work_type": db_user.work_type,
+                "name": db_user.full_name,
+                "mobile_number": db_user.mobile_number,
+                "department": db_user.department,
+                "email_verified": db_user.email_verified,
+                "mobile_verified": db_user.mobile_verified,
+            },
+        }
+
+    user = DEMO_USERS.get(clean_email)
+    if not user or user["password"] != payload.password:
+        raise HTTPException(status_code=401, detail="Invalid campus credentials.")
+    token = _sign_token(clean_email, user["role"], user["name"], user.get("work_type", "NONE"))
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {
+            "email": clean_email,
+            "role": user["role"],
+            "work_type": user.get("work_type", "NONE"),
+            "name": user["name"],
+            "department": user["department"],
+            "email_verified": True,
+            "mobile_verified": True,
+        },
     }
 
 

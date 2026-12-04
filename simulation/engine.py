@@ -3,6 +3,11 @@ import logging
 from datetime import datetime, timezone
 from typing import Callable, Awaitable
 
+from backend.services.notification_helpers import (
+    ensure_bin_full_work_notification,
+    ensure_leak_work_notification,
+    ensure_tank_full_admin_notification,
+)
 from database.models import Alert, TelemetryRecord, WasteBin, WaterTank
 from database.session import SessionLocal
 from simulation.waste_sim import step_waste_bin
@@ -115,6 +120,11 @@ class VirtualIoTSimulationEngine:
                         )
                     )
 
+                if res.get("auto_shutoff_triggered"):
+                    wn_full = ensure_tank_full_admin_notification(db, tank)
+                    if wn_full:
+                        new_alerts.append({"title": wn_full.title, "severity": "WARNING"})
+
                 fill_pct = res["fill_percentage"]
                 if fill_pct <= 18.0:
                     created = self._ensure_alert(
@@ -129,6 +139,7 @@ class VirtualIoTSimulationEngine:
                     if created:
                         new_alerts.append({"title": created.title, "severity": created.severity})
                 elif tank.is_leaking:
+                    ensure_leak_work_notification(db, tank)
                     created = self._ensure_alert(
                         db,
                         tank.id,
@@ -170,6 +181,8 @@ class VirtualIoTSimulationEngine:
                             recorded_at=now,
                         )
                     )
+                if b.is_overflowing or b.fill_percentage >= 85.0:
+                    ensure_bin_full_work_notification(db, b)
                 if b.is_overflowing:
                     created = self._ensure_alert(
                         db,

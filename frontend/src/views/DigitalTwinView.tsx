@@ -1,10 +1,12 @@
 import React from "react";
-import type { TankSimAction, ViewKey, WasteBin, WaterTank } from "../types/aquacity";
+import type { FocusTarget3D, TankSimAction, ViewKey, WasteBin, WaterTank } from "../types/aquacity";
 import { SVCECampusCanvas } from "../components/SVCECampusCanvas";
 
 interface DigitalTwinViewProps {
   tanks: WaterTank[];
   bins: WasteBin[];
+  focusTarget?: FocusTarget3D | null;
+  onClearFocusTarget?: () => void;
   onNavigate: (view: ViewKey) => void;
   onCollectBin: (binId: string) => Promise<void>;
   onSelectTankForSim: (tankId: string) => void;
@@ -15,6 +17,8 @@ interface DigitalTwinViewProps {
 export const DigitalTwinView: React.FC<DigitalTwinViewProps> = ({
   tanks,
   bins,
+  focusTarget = null,
+  onClearFocusTarget,
   onNavigate,
   onCollectBin,
   onSelectTankForSim,
@@ -36,6 +40,8 @@ export const DigitalTwinView: React.FC<DigitalTwinViewProps> = ({
         tanks={tanks}
         bins={bins}
         height={620}
+        focusTarget={focusTarget}
+        onClearFocusTarget={onClearFocusTarget}
         onNavigate={onNavigate}
         onCollectBin={onCollectBin}
         onSelectTankForSim={onSelectTankForSim}

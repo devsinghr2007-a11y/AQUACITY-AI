@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { KeyRound, LogOut, RotateCcw, Server, ShieldCheck, UserCheck } from "lucide-react";
 import { api } from "../api/client";
-import type { SystemHealth } from "../types/aquacity";
+import type { AuthUser, SystemHealth } from "../types/aquacity";
 
 interface SettingsViewProps {
   health: SystemHealth | null;
-  currentUser: { email: string; role: string; name: string } | null;
-  onAuthChange: (user: { email: string; role: string; name: string } | null) => void;
+  currentUser: AuthUser | null;
+  onAuthChange: (user: AuthUser | null) => void;
+  onOpenAuthModal?: (portal?: "ADMIN" | "STUDENT" | "WORKER") => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -14,6 +15,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   health,
   currentUser,
   onAuthChange,
+  onOpenAuthModal,
   onRefresh,
 }) => {
   const [email, setEmail] = useState("admin@svce.edu.in");
@@ -53,9 +55,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="glass-panel space-y-4 rounded-2xl p-5 lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-cyan-300" />
-            <h3 className="font-display text-base font-bold text-white">Campus Role Authentication (Admin / Student)</h3>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-cyan-300" />
+              <h3 className="font-display text-base font-bold text-white">Campus Role Authentication (Admin / Student / Worker)</h3>
+            </div>
+            {onOpenAuthModal && (
+              <button
+                type="button"
+                onClick={() => onOpenAuthModal("WORKER")}
+                className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200"
+              >
+                Worker / Student OTP Signup
+              </button>
+            )}
           </div>
 
           {currentUser ? (
@@ -126,13 +139,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               Simulated, Historical, Predicted, and Human-Verified data remain strictly separated.
             </p>
           </div>
-          <button
-            onClick={handleResetDemo}
-            className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 font-semibold text-amber-200 hover:bg-amber-500/25"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Reset Demo Simulation Dataset
-          </button>
+          {(!currentUser || currentUser.role === "ADMIN") && (
+            <button
+              onClick={handleResetDemo}
+              className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2.5 font-semibold text-amber-200 hover:bg-amber-500/25"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Demo Simulation Dataset
+            </button>
+          )}
         </div>
       </div>
     </div>

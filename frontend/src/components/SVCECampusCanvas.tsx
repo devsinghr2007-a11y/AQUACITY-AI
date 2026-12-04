@@ -32,7 +32,7 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import type { TankSimAction, ViewKey, WasteBin, WaterTank } from "../types/aquacity";
+import type { FocusTarget3D, TankSimAction, ViewKey, WasteBin, WaterTank } from "../types/aquacity";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 import { Tank3DModel } from "./Tank3DModel";
 import {
@@ -47,6 +47,8 @@ interface SVCECampusCanvasProps {
   tanks: WaterTank[];
   bins: WasteBin[];
   height?: number;
+  focusTarget?: FocusTarget3D | null;
+  onClearFocusTarget?: () => void;
   onNavigate: (view: ViewKey) => void;
   onCollectBin: (binId: string) => Promise<void>;
   onSelectTankForSim: (tankId: string) => void;
@@ -103,6 +105,8 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   tanks,
   bins,
   height = 580,
+  focusTarget = null,
+  onClearFocusTarget,
   onNavigate,
   onCollectBin,
   onSelectTankForSim,
@@ -110,6 +114,8 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   busyAction = null,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const focusTargetRef = useRef<FocusTarget3D | null>(focusTarget);
+  focusTargetRef.current = focusTarget;
 
   const [selected, setSelected] = useState<SelectedAsset>(null);
   const [tankModalId, setTankModalId] = useState<string | null>(null);
@@ -298,6 +304,12 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
   }, [daylightMode, weatherMode]);
 
   useEffect(() => {
+    if (!focusTarget) return;
+    setTourMode((prev) => (prev === "360" ? "3d" : prev));
+    zoomToFocus([focusTarget.x, focusTarget.y, focusTarget.z]);
+  }, [focusTarget]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -347,6 +359,21 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
       tanksRef.current,
       binsRef.current
     );
+
+    // Pulsing 3D Focus Locator Pin (for Repair Leakage, Garbage Bin Pickup, or Resource Block Pinpoint)
+    const targetPinGroup = new THREE.Group();
+    const ringGeo = new THREE.TorusGeometry(2.4, 0.16, 12, 36);
+    ringGeo.rotateX(Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.92 });
+    const pinRing = new THREE.Mesh(ringGeo, ringMat);
+    const beamGeo = new THREE.CylinderGeometry(0.14, 0.45, 9.5, 16);
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.42 });
+    const pinBeam = new THREE.Mesh(beamGeo, beamMat);
+    pinBeam.position.y = 4.75;
+    targetPinGroup.add(pinRing, pinBeam);
+    targetPinGroup.visible = false;
+    scene.add(targetPinGroup);
+    built.disposables.push(ringGeo, ringMat, beamGeo, beamMat);
 
     const applyAtmosphere = (isDay: boolean, weather: WeatherMode) => {
       built.rainGroup.visible = weather === "rain";
@@ -684,6 +711,20 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
         compassRef.current.style.transform = `rotate(${-deg}deg)`;
       }
 
+      const ft = focusTargetRef.current;
+      if (ft) {
+        targetPinGroup.visible = true;
+        targetPinGroup.position.set(ft.x, Math.max(0.2, ft.y - 0.5), ft.z);
+        const pulse = 1 + Math.sin(t * 5.2) * 0.18;
+        pinRing.scale.set(pulse, pulse, pulse);
+        const hexColor =
+          ft.kind === "WATER_LEAK" ? 0xf43f5e : ft.kind === "BIN_FULL" ? 0xf59e0b : 0x38bdf8;
+        ringMat.color.setHex(hexColor);
+        beamMat.color.setHex(hexColor);
+      } else {
+        targetPinGroup.visible = false;
+      }
+
       renderer.render(scene, camera);
     };
     animate();
@@ -966,6 +1007,21 @@ export const SVCECampusCanvas: React.FC<SVCECampusCanvasProps> = ({
               </div>
               <span className="font-mono text-[9px] text-cyan-300">COMPASS</span>
             </button>
+
+            {focusTarget && (
+              <div className="glass-panel absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-rose-400/50 bg-slate-950/90 px-4 py-1.5 text-xs text-white shadow-xl">
+                <span className="h-2.5 w-2.5 animate-ping rounded-full bg-rose-400" />
+                <span className="font-semibold">3D Pinpoint: {focusTarget.label}</span>
+                {onClearFocusTarget && (
+                  <button
+                    onClick={onClearFocusTarget}
+                    className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-300 hover:bg-white/20"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
 
             {syncedSelected && (
               <div className="glass-panel absolute right-4 top-4 z-10 w-80 rounded-2xl p-4 shadow-2xl">

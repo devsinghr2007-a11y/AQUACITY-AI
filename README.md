@@ -12,7 +12,7 @@ An interactive **3D Smart Campus Digital Twin & Multi-Agent Water and Waste Mana
 
 ---
 
-## Core Architecture & 18 Modules
+## Core Architecture & 20 Modules
 
 1. **Advanced 3D SVCE Campus Digital Twin (`frontend/src/components/SVCECampusCanvas.tsx`)**
    - Built in Three.js with SVCE-inspired architectural facades, clock tower, exterior staircases, balconies, cafeteria, amphitheater, sports courts, boys/girls hostels, overhead water tanks, underground cutaway sump (`TANK-04`), pipeline network, and animated waste collection vehicles.
@@ -52,6 +52,13 @@ An interactive **3D Smart Campus Digital Twin & Multi-Agent Water and Waste Mana
 18. **AQUA ASSIST AI Chatbot (`POST /api/chat`)**
     - Context-aware assistant querying live simulated tanks, lowest tank, unavailable/stopped supply tanks, bins, rainwater yield, and sustainability metrics without fabricating readings.
 
+19. **PS 3.2 Campus Resource Intelligence & Booking (`backend/routers/resources.py`)**
+    - Solves educational resource underutilization, booking conflicts, and real-time visibility across SVCE Classrooms, AI/Civil/ECE Labs, 3D Printers/Flow Rigs, and Auditoriums, with conflict-prevention (`409 Conflict` + alternative room suggestions) and 3D Block Pinpointing.
+20. **Role-Scoped Auth, Email/Mobile OTP & Admin-Approved Worker Dispatch (`backend/routers/work_notifications.py`)**
+    - Separate portals for **Admin/Owner**, **Students** (strictly scoped to Garbage/Dust complaints & Classroom/Lab booking), and **Workers** (fill Name, Work Type, Mobile OTP + Email OTP delivered via SMTP when configured or local demo preview).
+    - **Tank & Sump Full Auto-Shutoff**: Overhead tanks and underground sump automatically stop inlet supply at 100% capacity and notify Admin.
+    - **Admin Approval Gate**: Full garbage bins (`BIN_FULL`) notify Garbage Takers and water leaks (`WATER_LEAK`) notify Repair Teams only after Admin approval, with interactive **3D Block Pinpoint** to empty bins or seal leaks on site.
+
 ---
 
 ## Setup & Local Development
@@ -67,6 +74,7 @@ Copy-Item .env.example .env
 ```
 Key variables:
 - `AQUACITY_AUTH_SECRET`: HMAC signing key for demo Admin/Student tokens (default in `.env.example`: `svce-aquacity-demo-secret-key`).
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`: Optional SMTP credentials to send real 6-digit OTP verification emails during Worker/Student signup (uses transparent local simulation OTP preview when unset).
 - `DATABASE_URL`: PostgreSQL connection string (automatically falls back to local SQLite `aquacity.db` if omitted or unreachable).
 - `GEMINI_API_KEY`: Optional Gemini API key (agents run natively with deterministic/statistical logic when unset).
 - `CORS_ORIGINS`: Allowed frontend origins.
@@ -86,8 +94,11 @@ npm run dev
 Open `http://localhost:5173`.
 
 ### Demo Credentials
-- **Admin**: `admin@svce.edu.in` / `admin123`
-- **Student**: `student@svce.edu.in` / `student123`
+- **Admin / Owner**: `admin@svce.edu.in` / `admin123`
+- **Student (Scoped to Complaints & Class Booking)**: `student@svce.edu.in` / `student123`
+- **Worker — Garbage Taker**: `garbage.worker@svce.edu.in` / `worker123`
+- **Worker — Plumbing & Leak Repair**: `repair.worker@svce.edu.in` / `worker123`
+- **Worker — Cleaning & Sanitation**: `cleaning.worker@svce.edu.in` / `worker123`
 
 ---
 

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.schemas import WasteAccumulateRequest, WasteBinOut, WasteCollectRequest
+from backend.services.notification_helpers import ensure_bin_full_work_notification
 from backend.ws_hub import ws_hub
 from database.models import Alert, TelemetryRecord, WasteBin, WasteCollectionLog
 from database.session import get_db
@@ -38,6 +39,8 @@ async def accumulate_bin(bin_id: str, payload: WasteAccumulateRequest, db: Sessi
             recorded_at=now,
         )
     )
+    if bin_obj.is_overflowing or bin_obj.fill_percentage >= 85.0:
+        ensure_bin_full_work_notification(db, bin_obj)
     if bin_obj.is_overflowing:
         db.add(
             Alert(
@@ -71,6 +74,17 @@ async def collect_bin(bin_id: str, payload: WasteCollectRequest, db: Session = D
     )
     for a in active_alerts:
         a.status = "RESOLVED"
+
+    from database.models import WorkNotification
+    open_wns = (
+        db.query(WorkNotification)
+        .filter(WorkNotification.entity_id == bin_id, WorkNotification.entity_type == "waste_bin", WorkNotification.task_status != "COMPLETED")
+        .all()
+    )
+    for wn in open_wns:
+        wn.task_status = "COMPLETED"
+        wn.completed_by = payload.truck_id
+        wn.completed_at = datetime.now(timezone.utc)
 
     db.commit()
     db.refresh(bin_obj)

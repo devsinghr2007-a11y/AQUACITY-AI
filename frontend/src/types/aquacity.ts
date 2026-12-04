@@ -3,6 +3,8 @@ export type ViewKey =
   | "digital-twin"
   | "tank-simulator"
   | "waste-management"
+  | "campus-resources"
+  | "worker-portal"
   | "rainwater"
   | "ai-predictions"
   | "what-if"
@@ -41,6 +43,7 @@ export interface WaterTank {
   supply_active: boolean;
   is_leaking: boolean;
   is_overflowing: boolean;
+  auto_shutoff_triggered?: boolean;
   simulation_mode: string;
   data_source: string;
   quality_ph: number;
@@ -291,4 +294,96 @@ export interface AppNotification {
   message: string;
   severity: "info" | "success" | "warning" | "critical";
   timestamp: string;
+}
+
+export interface AuthUser {
+  email: string;
+  role: "ADMIN" | "STUDENT" | "WORKER";
+  work_type?: "GARBAGE_TAKER" | "PLUMBER_REPAIR" | "CLEANING_SANITATION" | "CAMPUS_MAINTENANCE" | "NONE";
+  name: string;
+  mobile_number?: string;
+  department?: string;
+  email_verified?: boolean;
+  mobile_verified?: boolean;
+  access_token?: string;
+}
+
+export interface FocusTarget3D {
+  x: number;
+  y: number;
+  z: number;
+  label: string;
+  kind?: "WATER_LEAK" | "BIN_FULL" | "COMPLAINT" | "RESOURCE";
+}
+
+export interface CampusResourceItem {
+  id: string;
+  name: string;
+  resource_type: "CLASSROOM" | "LAB" | "EQUIPMENT" | "AUDITORIUM";
+  building_block: string;
+  block_id_3d: string;
+  capacity: number;
+  equipment_specs: string;
+  weekly_hours_used: number;
+  weekly_hours_available: number;
+  utilization_pct: number;
+  live_status: "AVAILABLE" | "OCCUPIED" | "MAINTENANCE";
+  today_bookings_count: number;
+  focus_coords: { x: number; y: number; z: number };
+}
+
+export interface ResourceBookingItem {
+  id: number;
+  booking_code: string;
+  resource_id: string;
+  resource_name: string;
+  booked_by_email: string;
+  booked_by_name: string;
+  booked_by_role: string;
+  department: string;
+  purpose: string;
+  booking_date: string;
+  start_time: string;
+  end_time: string;
+  attendees_count: number;
+  status: string;
+  created_at: string;
+}
+
+export interface WorkNotificationItem {
+  id: number;
+  notification_code: string;
+  event_type: "BIN_FULL" | "WATER_LEAK" | "TANK_FULL_AUTO_STOP" | "COMPLAINT_CLEANUP" | "RESOURCE_MAINTENANCE";
+  title: string;
+  description: string;
+  entity_id: string;
+  entity_type: string;
+  zone: string;
+  block_id_3d: string;
+  focus_coords: { x: number; y: number; z: number };
+  severity: string;
+  target_role: string;
+  target_work_type: string;
+  approval_status: "PENDING_ADMIN_APPROVAL" | "DISPATCHED" | "ADMIN_ALERT_ONLY" | "REJECTED";
+  task_status: "OPEN" | "IN_PROGRESS" | "COMPLETED" | "AUTO_STOPPED";
+  approved_by: string | null;
+  approved_at: string | null;
+  assigned_worker_email: string | null;
+  assigned_worker_name: string | null;
+  completed_by: string | null;
+  completed_at: string | null;
+  resolution_note: string | null;
+  data_source: string;
+  created_at: string;
+}
+
+export interface WorkerProfileItem {
+  id: number;
+  full_name: string;
+  email: string;
+  mobile_number: string;
+  work_type: string;
+  department: string;
+  email_verified: boolean;
+  mobile_verified: boolean;
 }

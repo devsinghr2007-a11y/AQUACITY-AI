@@ -113,3 +113,94 @@ def test_full_backend_flows():
         r_auth = client.post("/api/auth/login", json={"email": "admin@svce.edu.in", "password": "admin123"})
         assert r_auth.status_code == 200
         assert r_auth.json()["user"]["role"] == "ADMIN"
+
+        # 10. PS 3.2 Campus Resource Intelligence & Conflict-Free Booking
+        r_res = client.get("/api/resources")
+        assert r_res.status_code == 200
+        res_data = r_res.json()
+        assert res_data["summary"]["total_resources"] >= 8
+        assert res_data["summary"]["underutilized_count"] >= 1
+
+        booking_payload = {
+            "resource_id": "RES-CLS-N204",
+            "booked_by_email": "student@svce.edu.in",
+            "booked_by_name": "Test Student",
+            "booked_by_role": "STUDENT",
+            "department": "CSE",
+            "purpose": "PS 3.2 Smart Campus Hackathon Prep",
+            "booking_date": "2026-12-15",
+            "start_time": "10:00",
+            "end_time": "11:30",
+            "attendees_count": 30,
+        }
+        r_bk1 = client.post("/api/resources/bookings", json=booking_payload)
+        assert r_bk1.status_code == 200
+        r_bk2 = client.post("/api/resources/bookings", json=booking_payload)
+        assert r_bk2.status_code == 409  # Conflict prevented
+
+        # 11. Email + Mobile OTP & Worker Signup
+        test_worker_email = "pytest.worker@svce.edu.in"
+        test_worker_mobile = "+919900112233"
+        otp_em = client.post("/api/auth/send-otp", json={"target": test_worker_email, "channel": "EMAIL", "purpose": "REGISTER"})
+        otp_mb = client.post("/api/auth/send-otp", json={"target": test_worker_mobile, "channel": "MOBILE", "purpose": "REGISTER"})
+        assert otp_em.status_code == 200 and otp_mb.status_code == 200
+        em_code = otp_em.json()["demo_otp_preview"] or "000000"
+        mb_code = otp_mb.json()["demo_otp_preview"] or "000000"
+
+        # Clean up if leftover from local sqlite run
+        r_reg = client.post(
+            "/api/auth/register-worker",
+            json={
+                "full_name": "Pytest Worker",
+                "work_type": "GARBAGE_TAKER",
+                "mobile_number": test_worker_mobile,
+                "email": test_worker_email,
+                "password": "worker123",
+                "email_otp": em_code,
+                "mobile_otp": mb_code,
+            },
+        )
+        assert r_reg.status_code in (200, 409)
+
+        # 12. Tank/Sump Full Auto-Shutoff + Admin Notification
+        client.post("/api/tanks/TANK-01/simulate", json={"action": "reset"})
+        last_tank = None
+        for _ in range(3):
+            r_fill = client.post("/api/tanks/TANK-01/simulate", json={"action": "fill"})
+            assert r_fill.status_code == 200
+            last_tank = r_fill.json()["tank"]
+        assert last_tank["auto_shutoff_triggered"] is True
+        assert last_tank["supply_active"] is False
+        assert last_tank["inlet_rate_lpm"] == 0.0
+
+        # 13. Full Bin -> Admin Approval -> Garbage Taker Notification + Empty Bin
+        client.post("/api/waste/bins/BIN-04/accumulate", json={"delta_pct": 80.0})
+        pending_wns = client.get("/api/work-notifications?approval_status=PENDING_ADMIN_APPROVAL").json()
+        bin04_wn = next(w for w in pending_wns if w["entity_id"] == "BIN-04" and w["event_type"] == "BIN_FULL")
+        r_app_bin = client.post(f"/api/work-notifications/{bin04_wn['id']}/approve", json={"admin_name": "Pytest Admin"})
+        assert r_app_bin.status_code == 200
+        assert r_app_bin.json()["approval_status"] == "DISPATCHED"
+
+        r_comp_bin = client.post(
+            f"/api/work-notifications/{bin04_wn['id']}/complete",
+            json={"worker_name": "Pytest Garbage Taker", "resolution_note": "Emptied into EV cart"},
+        )
+        assert r_comp_bin.status_code == 200
+        assert r_comp_bin.json()["notification"]["task_status"] == "COMPLETED"
+
+        # 14. Water Leak -> Admin Approval -> Repair Team 3D Pinpoint + Seal Leak
+        client.post("/api/tanks/TANK-03/simulate", json={"action": "leak"})
+        pending_wns2 = client.get("/api/work-notifications?approval_status=PENDING_ADMIN_APPROVAL").json()
+        leak03_wn = next(w for w in pending_wns2 if w["entity_id"] == "TANK-03" and w["event_type"] == "WATER_LEAK")
+        assert leak03_wn["focus_coords"]["x"] != 0.0
+        r_app_leak = client.post(f"/api/work-notifications/{leak03_wn['id']}/approve", json={"admin_name": "Pytest Admin"})
+        assert r_app_leak.json()["approval_status"] == "DISPATCHED"
+        r_comp_leak = client.post(
+            f"/api/work-notifications/{leak03_wn['id']}/complete",
+            json={"worker_name": "Pytest Plumber", "resolution_note": "Pipe joint sealed"},
+        )
+        assert r_comp_leak.status_code == 200
+        assert client.get("/api/tanks/TANK-03").json()["is_leaking"] is False
+
+        # Restore clean demo baseline after verification
+        assert client.post("/api/system/seed/reset").status_code == 200

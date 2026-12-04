@@ -86,6 +86,24 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
         <ProvenanceBadge source={tank.data_source} />
       </div>
 
+      {/* Auto-Shutoff Notification Banner when Tank/Sump hits full capacity */}
+      {(tank.auto_shutoff_triggered || tank.simulation_mode === "auto_shutoff_full") && (
+        <div className="glass-panel flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/50 bg-cyan-500/15 px-4 py-3 text-xs text-cyan-100">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-cyan-300" />
+            <span>
+              <strong>Auto-Shutoff Protection Active:</strong> {tank.name} reached 100% capacity — inlet valve stopped automatically (0 L/min) and Admin has been notified to prevent overflow.
+            </span>
+          </div>
+          <button
+            onClick={() => onSimulateAction(tank.id, "drain")}
+            className="rounded-lg border border-cyan-300/40 bg-cyan-500/20 px-3 py-1 font-semibold text-white"
+          >
+            Simulate Drawdown
+          </button>
+        </div>
+      )}
+
       {/* Tank selector tabs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {tanks.map((t) => {

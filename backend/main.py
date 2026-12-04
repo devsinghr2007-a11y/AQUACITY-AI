@@ -15,12 +15,14 @@ from backend.routers import (
     chat,
     complaints,
     predictions,
+    resources,
     system,
     tanks,
     telemetry,
     waste,
     waste_intel,
     water_intel,
+    work_notifications,
 )
 from backend.ws_hub import ws_hub
 from database.models import AgentExecution
@@ -80,6 +82,8 @@ app.include_router(chat.router)
 app.include_router(water_intel.router)
 app.include_router(waste_intel.router)
 app.include_router(campus_ops.router)
+app.include_router(resources.router)
+app.include_router(work_notifications.router)
 
 
 @app.websocket("/ws/live")

@@ -32,18 +32,27 @@ def step_water_tank(tank: WaterTank, dt_seconds: float) -> dict:
     net_lpm = effective_inlet - effective_consumption - effective_leak
     new_volume = tank.current_volume_liters + net_lpm * dt_minutes
 
+    auto_shutoff_now = False
     if new_volume >= tank.capacity_liters:
-        if tank.simulation_mode == "overflow" or net_lpm > 5.0:
+        new_volume = tank.capacity_liters
+        if tank.simulation_mode == "overflow":
             tank.is_overflowing = True
-            new_volume = tank.capacity_liters
         else:
+            # Automatically stop inlet supply when a tank or sump reaches capacity (Requirement #4)
             tank.is_overflowing = False
-            new_volume = tank.capacity_liters
+            if tank.supply_active or not tank.auto_shutoff_triggered:
+                tank.supply_active = False
+                tank.inlet_rate_lpm = 0.0
+                tank.auto_shutoff_triggered = True
+                tank.simulation_mode = "auto_shutoff_full"
+                auto_shutoff_now = True
     elif new_volume <= 0.0:
         new_volume = 0.0
         tank.is_overflowing = False
     else:
         tank.is_overflowing = False
+        if (new_volume / max(tank.capacity_liters, 1.0)) < 0.92 and tank.simulation_mode == "auto_shutoff_full":
+            tank.auto_shutoff_triggered = False
 
     tank.current_volume_liters = round(new_volume, 2)
     fill_ratio = tank.current_volume_liters / max(tank.capacity_liters, 1.0)
@@ -59,24 +68,36 @@ def step_water_tank(tank: WaterTank, dt_seconds: float) -> dict:
         "fill_percentage": round(fill_ratio * 100.0, 1),
         "net_lpm": round(net_lpm, 2),
         "depletion_minutes": compute_depletion_minutes(tank),
+        "auto_shutoff_triggered": auto_shutoff_now,
     }
 
 
 def apply_tank_action(tank: WaterTank, action: str) -> str:
-    """Apply A-G Virtual Water Tank Simulator controls."""
+    """Apply A-G Virtual Water Tank Simulator controls with capacity auto-shutoff."""
     now = datetime.now(timezone.utc)
     if action == "fill":
-        tank.supply_active = True
+        proposed = min(tank.capacity_liters, tank.current_volume_liters + tank.capacity_liters * 0.14)
         tank.is_leaking = False
         tank.leakage_rate_lpm = 0.0
         tank.is_overflowing = False
-        tank.simulation_mode = "filling"
-        tank.inlet_rate_lpm = max(260.0, tank.consumption_rate_lpm + 160.0)
-        tank.current_volume_liters = round(min(tank.capacity_liters, tank.current_volume_liters + tank.capacity_liters * 0.14), 2)
-        msg = f"Activated high-flow fill valve on {tank.id} (inlet {tank.inlet_rate_lpm:.0f} L/min)."
+        if proposed >= tank.capacity_liters * 0.99:
+            tank.current_volume_liters = round(tank.capacity_liters, 2)
+            tank.supply_active = False
+            tank.inlet_rate_lpm = 0.0
+            tank.auto_shutoff_triggered = True
+            tank.simulation_mode = "auto_shutoff_full"
+            msg = f"Auto-Shutoff Activated: {tank.id} reached 100% capacity ({tank.capacity_liters:,.0f} L); inlet stopped & Admin notified."
+        else:
+            tank.supply_active = True
+            tank.auto_shutoff_triggered = False
+            tank.simulation_mode = "filling"
+            tank.inlet_rate_lpm = max(260.0, tank.consumption_rate_lpm + 160.0)
+            tank.current_volume_liters = round(proposed, 2)
+            msg = f"Activated high-flow fill valve on {tank.id} (inlet {tank.inlet_rate_lpm:.0f} L/min)."
     elif action == "drain":
         tank.simulation_mode = "draining"
         tank.is_overflowing = False
+        tank.auto_shutoff_triggered = False
         tank.inlet_rate_lpm = 20.0
         tank.consumption_rate_lpm = max(180.0, tank.consumption_rate_lpm)
         tank.current_volume_liters = round(max(0.0, tank.current_volume_liters - tank.capacity_liters * 0.14), 2)
@@ -97,6 +118,7 @@ def apply_tank_action(tank: WaterTank, action: str) -> str:
         tank.is_leaking = False
         tank.leakage_rate_lpm = 0.0
         tank.is_overflowing = False
+        tank.auto_shutoff_triggered = False
         tank.simulation_mode = "normal"
         tank.inlet_rate_lpm = 140.0
         tank.consumption_rate_lpm = 105.0
@@ -105,6 +127,7 @@ def apply_tank_action(tank: WaterTank, action: str) -> str:
         tank.supply_active = True
         tank.is_leaking = False
         tank.leakage_rate_lpm = 0.0
+        tank.auto_shutoff_triggered = False
         tank.simulation_mode = "overflow"
         tank.inlet_rate_lpm = 340.0
         tank.consumption_rate_lpm = 60.0
@@ -116,6 +139,7 @@ def apply_tank_action(tank: WaterTank, action: str) -> str:
         tank.is_leaking = False
         tank.leakage_rate_lpm = 0.0
         tank.is_overflowing = False
+        tank.auto_shutoff_triggered = False
         tank.simulation_mode = "normal"
         tank.inlet_rate_lpm = 125.0
         tank.consumption_rate_lpm = 95.0

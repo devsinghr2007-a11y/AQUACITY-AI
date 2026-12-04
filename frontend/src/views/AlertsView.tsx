@@ -1,16 +1,35 @@
 import React, { useState } from "react";
-import { AlertTriangle, Bell, Check, CheckCircle2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Bell, Check, CheckCircle2, Droplets, MapPin, Recycle, Send, ShieldAlert, XCircle } from "lucide-react";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
-import type { AlertItem } from "../types/aquacity";
+import type { AlertItem, FocusTarget3D, WorkNotificationItem, WorkerProfileItem } from "../types/aquacity";
 
 interface AlertsViewProps {
   alerts: AlertItem[];
+  workNotifications?: WorkNotificationItem[];
+  workers?: WorkerProfileItem[];
   onAcknowledge: (id: number, falseAlarm?: boolean) => Promise<void>;
   onApprove: (id: number) => Promise<void>;
+  onApproveWorkNotification?: (id: number, workerEmail?: string, workerName?: string) => Promise<void>;
+  onRejectWorkNotification?: (id: number) => Promise<void>;
+  onInspect3D?: (target: FocusTarget3D) => void;
 }
 
-export const AlertsView: React.FC<AlertsViewProps> = ({ alerts, onAcknowledge, onApprove }) => {
+export const AlertsView: React.FC<AlertsViewProps> = ({
+  alerts,
+  workNotifications = [],
+  workers = [],
+  onAcknowledge,
+  onApprove,
+  onApproveWorkNotification,
+  onRejectWorkNotification,
+  onInspect3D,
+}) => {
   const [filter, setFilter] = useState<"ALL" | "CRITICAL" | "WARNING" | "NORMAL">("ALL");
+  const [chosenWorker, setChosenWorker] = useState<Record<number, string>>({});
+
+  const pendingDispatch = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL");
+  const autoStopped = workNotifications.filter((w) => w.event_type === "TANK_FULL_AUTO_STOP");
+  const dispatched = workNotifications.filter((w) => w.approval_status === "DISPATCHED" && w.task_status !== "COMPLETED");
 
   const visible = filter === "ALL" ? alerts : alerts.filter((a) => a.severity === filter);
 
@@ -39,6 +58,141 @@ export const AlertsView: React.FC<AlertsViewProps> = ({ alerts, onAcknowledge, o
       </div>
 
       <div className="space-y-3">
+        {/* Tank/Sump Full Auto-Shutoff Notifications for Admin */}
+        {autoStopped.length > 0 && (
+          <div className="glass-panel space-y-2 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 p-4">
+            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-cyan-200">
+              <Droplets className="h-4 w-4 text-cyan-300" />
+              Tank &amp; Sump Full Auto-Shutoff Notifications ({autoStopped.length})
+            </h3>
+            {autoStopped.slice(0, 4).map((w) => (
+              <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs">
+                <div>
+                  <p className="font-semibold text-white">{w.title}</p>
+                  <p className="text-slate-300">{w.description}</p>
+                </div>
+                {onInspect3D && (
+                  <button
+                    onClick={() =>
+                      onInspect3D({
+                        x: w.focus_coords.x,
+                        y: w.focus_coords.y,
+                        z: w.focus_coords.z,
+                        label: w.title,
+                        kind: "WATER_LEAK",
+                      })
+                    }
+                    className="flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100"
+                  >
+                    <MapPin className="h-3 w-3" />
+                    Inspect 3D
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Admin Approval Queue to Dispatch Full Garbage Bins -> Garbage Takers & Leaks -> Repair Team */}
+        <div className="glass-panel space-y-3 rounded-2xl border border-amber-400/35 bg-amber-500/5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-bold text-white">
+                Admin Approval Queue → Worker Notifications ({pendingDispatch.length} Pending · {dispatched.length} Dispatched)
+              </h3>
+              <p className="text-xs text-slate-400">
+                Full garbage bins &amp; water leakages require Admin/Owner approval before notifying Garbage Takers or Plumbing Repair staff with 3D block location.
+              </p>
+            </div>
+          </div>
+
+          {pendingDispatch.length === 0 ? (
+            <p className="rounded-xl border border-white/10 bg-black/25 p-3 text-xs text-slate-400">
+              No pending bin-full or leakage dispatch approvals right now.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {pendingDispatch.map((wn) => {
+                const matchingWorkers = workers.filter((wk) => wk.work_type === wn.target_work_type);
+                const selectedEmail = chosenWorker[wn.id] || matchingWorkers[0]?.email || "";
+                const selectedObj = matchingWorkers.find((wk) => wk.email === selectedEmail);
+                const isLeak = wn.event_type === "WATER_LEAK";
+                return (
+                  <div
+                    key={wn.id}
+                    className={`rounded-xl border p-3.5 text-xs ${
+                      isLeak ? "border-rose-500/40 bg-rose-500/10" : "border-amber-400/40 bg-amber-500/10"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold text-white">
+                        {isLeak ? <Droplets className="h-3.5 w-3.5 text-rose-400" /> : <Recycle className="h-3.5 w-3.5 text-amber-300" />}
+                        {wn.notification_code} · TARGET: {wn.target_work_type.replace(/_/g, " ")}
+                      </span>
+                      <span className="rounded bg-black/40 px-2 py-0.5 font-mono text-[10px] text-amber-200">
+                        PENDING ADMIN
+                      </span>
+                    </div>
+                    <h4 className="mt-1 font-display text-sm font-bold text-white">{wn.title}</h4>
+                    <p className="mt-0.5 text-slate-300">{wn.description}</p>
+                    <p className="mt-1 font-mono text-[10px] text-cyan-200">3D Block: {wn.block_id_3d} · Zone: {wn.zone}</p>
+
+                    {matchingWorkers.length > 0 && (
+                      <select
+                        value={selectedEmail}
+                        onChange={(e) => setChosenWorker((p) => ({ ...p, [wn.id]: e.target.value }))}
+                        className="mt-2 w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1.5 text-[11px] text-white"
+                      >
+                        {matchingWorkers.map((wk) => (
+                          <option key={wk.email} value={wk.email}>
+                            Assign: {wk.full_name} ({wk.work_type})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {onInspect3D && (
+                        <button
+                          onClick={() =>
+                            onInspect3D({
+                              x: wn.focus_coords.x,
+                              y: wn.focus_coords.y,
+                              z: wn.focus_coords.z,
+                              label: wn.title,
+                              kind: isLeak ? "WATER_LEAK" : "BIN_FULL",
+                            })
+                          }
+                          className="flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 font-semibold text-sky-100"
+                        >
+                          <MapPin className="h-3.5 w-3.5" /> 3D Place
+                        </button>
+                      )}
+                      {onApproveWorkNotification && (
+                        <button
+                          onClick={() => onApproveWorkNotification(wn.id, selectedObj?.email, selectedObj?.full_name)}
+                          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 py-1.5 font-bold text-slate-950"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          {isLeak ? "Approve & Send to Repair Team" : "Approve & Notify Garbage Taker"}
+                        </button>
+                      )}
+                      {onRejectWorkNotification && (
+                        <button
+                          onClick={() => onRejectWorkNotification(wn.id)}
+                          className="flex items-center gap-1 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-slate-300"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Dismiss
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {visible.map((a) => {
           const sevStyle =
             a.severity === "CRITICAL"

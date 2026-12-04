@@ -194,3 +194,95 @@ CREATE TABLE IF NOT EXISTS waste_classification_logs (
     is_corrected BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS app_users (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(160) UNIQUE NOT NULL,
+    full_name VARCHAR(120) NOT NULL,
+    role VARCHAR(24) NOT NULL,
+    work_type VARCHAR(48) NOT NULL DEFAULT 'NONE',
+    mobile_number VARCHAR(32) NOT NULL DEFAULT '',
+    department VARCHAR(80) NOT NULL DEFAULT 'General',
+    password_hash VARCHAR(128) NOT NULL,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    mobile_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    admin_approved BOOLEAN NOT NULL DEFAULT TRUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS otp_verifications (
+    id SERIAL PRIMARY KEY,
+    target VARCHAR(160) NOT NULL,
+    channel VARCHAR(16) NOT NULL,
+    otp_code VARCHAR(12) NOT NULL,
+    purpose VARCHAR(24) NOT NULL DEFAULT 'REGISTER',
+    delivery_mode VARCHAR(32) NOT NULL DEFAULT 'SIMULATED_LOCAL_OTP',
+    expires_at TIMESTAMPTZ NOT NULL,
+    verified BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS campus_resources (
+    id VARCHAR(32) PRIMARY KEY,
+    name VARCHAR(160) NOT NULL,
+    resource_type VARCHAR(32) NOT NULL,
+    building_block VARCHAR(120) NOT NULL,
+    block_id_3d VARCHAR(64) NOT NULL,
+    capacity INTEGER NOT NULL DEFAULT 60,
+    equipment_specs TEXT NOT NULL DEFAULT '',
+    weekly_hours_used DOUBLE PRECISION NOT NULL DEFAULT 18.0,
+    weekly_hours_available DOUBLE PRECISION NOT NULL DEFAULT 45.0,
+    status VARCHAR(24) NOT NULL DEFAULT 'AVAILABLE',
+    focus_x DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    focus_y DOUBLE PRECISION NOT NULL DEFAULT 3.0,
+    focus_z DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS resource_bookings (
+    id SERIAL PRIMARY KEY,
+    booking_code VARCHAR(32) UNIQUE NOT NULL,
+    resource_id VARCHAR(32) NOT NULL REFERENCES campus_resources(id) ON DELETE CASCADE,
+    resource_name VARCHAR(160) NOT NULL,
+    booked_by_email VARCHAR(160) NOT NULL,
+    booked_by_name VARCHAR(120) NOT NULL,
+    booked_by_role VARCHAR(24) NOT NULL DEFAULT 'STUDENT',
+    department VARCHAR(80) NOT NULL DEFAULT 'CSE',
+    purpose VARCHAR(200) NOT NULL,
+    booking_date VARCHAR(16) NOT NULL,
+    start_time VARCHAR(8) NOT NULL,
+    end_time VARCHAR(8) NOT NULL,
+    attendees_count INTEGER NOT NULL DEFAULT 40,
+    status VARCHAR(24) NOT NULL DEFAULT 'CONFIRMED',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS work_notifications (
+    id SERIAL PRIMARY KEY,
+    notification_code VARCHAR(32) UNIQUE NOT NULL,
+    event_type VARCHAR(32) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    entity_id VARCHAR(48) NOT NULL,
+    entity_type VARCHAR(32) NOT NULL,
+    zone VARCHAR(96) NOT NULL,
+    block_id_3d VARCHAR(64) NOT NULL DEFAULT 'svce-pyramid',
+    focus_x DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    focus_y DOUBLE PRECISION NOT NULL DEFAULT 2.0,
+    focus_z DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    severity VARCHAR(16) NOT NULL DEFAULT 'WARNING',
+    target_role VARCHAR(24) NOT NULL DEFAULT 'WORKER',
+    target_work_type VARCHAR(48) NOT NULL DEFAULT 'ALL',
+    approval_status VARCHAR(32) NOT NULL DEFAULT 'PENDING_ADMIN_APPROVAL',
+    task_status VARCHAR(24) NOT NULL DEFAULT 'OPEN',
+    approved_by VARCHAR(120),
+    approved_at TIMESTAMPTZ,
+    assigned_worker_email VARCHAR(160),
+    assigned_worker_name VARCHAR(120),
+    completed_by VARCHAR(120),
+    completed_at TIMESTAMPTZ,
+    resolution_note TEXT,
+    data_source VARCHAR(64) NOT NULL DEFAULT 'VIRTUAL_IOT_SIMULATOR',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

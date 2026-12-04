@@ -26,6 +26,7 @@ class WaterTank(Base):
     supply_active: Mapped[bool] = mapped_column(Boolean, default=True)
     is_leaking: Mapped[bool] = mapped_column(Boolean, default=False)
     is_overflowing: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_shutoff_triggered: Mapped[bool] = mapped_column(Boolean, default=False)
     simulation_mode: Mapped[str] = mapped_column(String(32), default="normal")
     data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
     quality_ph: Mapped[float] = mapped_column(Float, default=7.2)
@@ -233,4 +234,106 @@ class WasteClassificationLog(Base):
     disposal_note: Mapped[str] = mapped_column(Text, nullable=False)
     corrected_category: Mapped[str | None] = mapped_column(String(48), nullable=True)
     is_corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AppUser(Base):
+    __tablename__ = "app_users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    role: Mapped[str] = mapped_column(String(24), nullable=False)  # ADMIN | STUDENT | WORKER
+    work_type: Mapped[str] = mapped_column(String(48), default="NONE")  # GARBAGE_TAKER | PLUMBER_REPAIR | CLEANING_SANITATION | CAMPUS_MAINTENANCE | NONE
+    mobile_number: Mapped[str] = mapped_column(String(32), default="")
+    department: Mapped[str] = mapped_column(String(80), default="General")
+    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    mobile_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    admin_approved: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class OtpVerification(Base):
+    __tablename__ = "otp_verifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    target: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)  # EMAIL | MOBILE
+    otp_code: Mapped[str] = mapped_column(String(12), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(24), default="REGISTER")
+    delivery_mode: Mapped[str] = mapped_column(String(32), default="SIMULATED_LOCAL_OTP")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CampusResource(Base):
+    __tablename__ = "campus_resources"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False)  # CLASSROOM | LAB | EQUIPMENT | AUDITORIUM
+    building_block: Mapped[str] = mapped_column(String(120), nullable=False)
+    block_id_3d: Mapped[str] = mapped_column(String(64), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, default=60)
+    equipment_specs: Mapped[str] = mapped_column(Text, default="")
+    weekly_hours_used: Mapped[float] = mapped_column(Float, default=18.0)
+    weekly_hours_available: Mapped[float] = mapped_column(Float, default=45.0)
+    status: Mapped[str] = mapped_column(String(24), default="AVAILABLE")
+    focus_x: Mapped[float] = mapped_column(Float, default=0.0)
+    focus_y: Mapped[float] = mapped_column(Float, default=3.0)
+    focus_z: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ResourceBooking(Base):
+    __tablename__ = "resource_bookings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    booking_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(32), ForeignKey("campus_resources.id", ondelete="CASCADE"), nullable=False, index=True)
+    resource_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    booked_by_email: Mapped[str] = mapped_column(String(160), nullable=False)
+    booked_by_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    booked_by_role: Mapped[str] = mapped_column(String(24), default="STUDENT")
+    department: Mapped[str] = mapped_column(String(80), default="CSE")
+    purpose: Mapped[str] = mapped_column(String(200), nullable=False)
+    booking_date: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # YYYY-MM-DD
+    start_time: Mapped[str] = mapped_column(String(8), nullable=False)  # HH:MM
+    end_time: Mapped[str] = mapped_column(String(8), nullable=False)  # HH:MM
+    attendees_count: Mapped[int] = mapped_column(Integer, default=40)
+    status: Mapped[str] = mapped_column(String(24), default="CONFIRMED")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkNotification(Base):
+    __tablename__ = "work_notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    notification_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)  # BIN_FULL | WATER_LEAK | TANK_FULL_AUTO_STOP | COMPLAINT_CLEANUP
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)  # waste_bin | water_tank | citizen_complaint
+    zone: Mapped[str] = mapped_column(String(96), nullable=False)
+    block_id_3d: Mapped[str] = mapped_column(String(64), default="svce-pyramid")
+    focus_x: Mapped[float] = mapped_column(Float, default=0.0)
+    focus_y: Mapped[float] = mapped_column(Float, default=2.0)
+    focus_z: Mapped[float] = mapped_column(Float, default=0.0)
+    severity: Mapped[str] = mapped_column(String(16), default="WARNING")
+    target_role: Mapped[str] = mapped_column(String(24), default="WORKER")  # ADMIN | WORKER
+    target_work_type: Mapped[str] = mapped_column(String(48), default="ALL")  # GARBAGE_TAKER | PLUMBER_REPAIR | CLEANING_SANITATION | ALL
+    approval_status: Mapped[str] = mapped_column(String(32), default="PENDING_ADMIN_APPROVAL")  # PENDING_ADMIN_APPROVAL | DISPATCHED | ADMIN_ALERT_ONLY | REJECTED
+    task_status: Mapped[str] = mapped_column(String(24), default="OPEN")  # OPEN | IN_PROGRESS | COMPLETED | AUTO_STOPPED
+    approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_worker_email: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    assigned_worker_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    completed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    data_source: Mapped[str] = mapped_column(String(64), default="VIRTUAL_IOT_SIMULATOR")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

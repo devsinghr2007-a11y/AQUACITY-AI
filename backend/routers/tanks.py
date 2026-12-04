@@ -3,6 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from backend.schemas import TankFlowUpdateRequest, TankOut, TankSimActionRequest
+from backend.services.notification_helpers import (
+    ensure_leak_work_notification,
+    ensure_tank_full_admin_notification,
+)
 from backend.ws_hub import ws_hub
 from database.models import Alert, TelemetryRecord, WaterTank
 from database.session import get_db
@@ -29,6 +33,7 @@ def serialize_tank(tank: WaterTank) -> TankOut:
         supply_active=tank.supply_active,
         is_leaking=tank.is_leaking,
         is_overflowing=tank.is_overflowing,
+        auto_shutoff_triggered=bool(getattr(tank, "auto_shutoff_triggered", False)),
         simulation_mode=tank.simulation_mode,
         data_source=tank.data_source,
         quality_ph=tank.quality_ph,
@@ -77,7 +82,11 @@ async def simulate_tank_control(tank_id: str, payload: TankSimActionRequest, db:
         )
     )
 
+    if tank.auto_shutoff_triggered:
+        ensure_tank_full_admin_notification(db, tank)
+
     if payload.action == "leak":
+        ensure_leak_work_notification(db, tank)
         db.add(
             Alert(
                 title=f"Simulated Leakage Injected: {tank.name} ({tank.id})",

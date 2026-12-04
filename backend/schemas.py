@@ -19,6 +19,7 @@ class TankOut(BaseModel):
     supply_active: bool
     is_leaking: bool
     is_overflowing: bool
+    auto_shutoff_triggered: bool = False
     simulation_mode: str
     data_source: str
     quality_ph: float

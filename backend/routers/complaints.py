@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.config import UPLOAD_DIR
 from backend.schemas import ComplaintVerifyRequest
+from backend.services.notification_helpers import ensure_complaint_work_notification
 from backend.ws_hub import ws_hub
 from database.models import Alert, CitizenComplaint, WasteBin, WaterTank
 from database.session import get_db
@@ -138,6 +139,7 @@ async def submit_complaint(
         data_source="CITIZEN_REPORT_UNVERIFIED",
     )
     db.add(complaint)
+    ensure_complaint_work_notification(db, complaint)
     db.add(
         Alert(
             title=f"New Campus Report [{tracking_code} · {clean_priority}]: {category.replace('_', ' ')}",

@@ -6,10 +6,13 @@ import {
   Bot,
   Box,
   BrainCircuit,
+  CalendarClock,
   CloudRain,
   Droplets,
   FileText,
   FlaskConical,
+  HardHat,
+  KeyRound,
   LayoutDashboard,
   Leaf,
   Map,
@@ -19,17 +22,21 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import type { ViewKey } from "../types/aquacity";
+import type { AuthUser, ViewKey } from "../types/aquacity";
 
 interface SidebarProps {
   activeView: ViewKey;
   onSelect: (view: ViewKey) => void;
   criticalAlerts: number;
   pendingApprovals: number;
+  pendingDispatches?: number;
+  workerTaskCount?: number;
+  currentUser?: AuthUser | null;
+  onOpenAuth?: () => void;
   collapsed?: boolean;
 }
 
-const NAV_ITEMS: Array<{
+const ADMIN_NAV_ITEMS: Array<{
   key: ViewKey;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -37,6 +44,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { key: "dashboard", label: "Overview", icon: LayoutDashboard },
   { key: "digital-twin", label: "3D Campus", icon: Box, tag: "SVCE" },
+  { key: "campus-resources", label: "Classrooms & Labs", icon: CalendarClock, tag: "PS3.2" },
   { key: "tank-simulator", label: "Water Management", icon: Droplets, tag: "Leak" },
   { key: "waste-management", label: "Waste Management", icon: Recycle, tag: "OR" },
   { key: "rainwater", label: "Rainwater Harvesting", icon: CloudRain, tag: "3D" },
@@ -48,9 +56,29 @@ const NAV_ITEMS: Array<{
   { key: "sustainability", label: "Sustainability", icon: Leaf, tag: "ROI" },
   { key: "reports", label: "Reports", icon: FileText, tag: "PDF" },
   { key: "chatbot", label: "AQUA ASSIST", icon: MessageSquareText, tag: "3D" },
-  { key: "alerts", label: "Alerts", icon: Bell },
+  { key: "alerts", label: "Alerts & Dispatch", icon: Bell },
   { key: "analytics", label: "Analytics", icon: BarChart3 },
-  { key: "settings", label: "Settings", icon: Settings },
+  { key: "settings", label: "Settings & Auth", icon: Settings },
+];
+
+const STUDENT_NAV_ITEMS: Array<{
+  key: ViewKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tag?: string;
+}> = [
+  { key: "campus-resources", label: "Book Classes & Labs", icon: CalendarClock, tag: "PS3.2" },
+  { key: "citizen-portal", label: "Garbage & Dust Reports", icon: Users, tag: "QR" },
+];
+
+const WORKER_NAV_ITEMS: Array<{
+  key: ViewKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tag?: string;
+}> = [
+  { key: "worker-portal", label: "Dispatch & 3D Block", icon: HardHat, tag: "3D" },
+  { key: "settings", label: "Verified Account", icon: Settings },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -58,7 +86,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelect,
   criticalAlerts,
   pendingApprovals,
+  pendingDispatches = 0,
+  workerTaskCount = 0,
+  currentUser = null,
+  onOpenAuth,
 }) => {
+  const navItems =
+    currentUser?.role === "STUDENT"
+      ? STUDENT_NAV_ITEMS
+      : currentUser?.role === "WORKER"
+      ? WORKER_NAV_ITEMS
+      : ADMIN_NAV_ITEMS;
+  const totalAlertBadge = criticalAlerts + pendingDispatches;
   return (
     <aside className="glass-panel flex h-full w-64 shrink-0 flex-col justify-between overflow-y-auto rounded-2xl p-4">
       <div>
@@ -78,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="mt-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeView === item.key;
             return (
@@ -99,9 +138,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   />
                   {item.label}
                 </span>
-                {item.key === "alerts" && criticalAlerts > 0 ? (
+                {item.key === "alerts" && totalAlertBadge > 0 ? (
                   <span className="rounded-full bg-rose-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
-                    {criticalAlerts}
+                    {totalAlertBadge}
+                  </span>
+                ) : item.key === "worker-portal" && workerTaskCount > 0 ? (
+                  <span className="rounded-full bg-amber-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                    {workerTaskCount}
                   </span>
                 ) : item.key === "multi-agent" && pendingApprovals > 0 ? (
                   <span className="rounded-full bg-purple-500/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-purple-300">
@@ -116,6 +159,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             );
           })}
         </nav>
+
+        {onOpenAuth && (
+          <button
+            onClick={onOpenAuth}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/25"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {currentUser ? `Switch Role (${currentUser.role})` : "Student / Worker / Admin Login"}
+          </button>
+        )}
       </div>
 
       <div className="mt-4 space-y-2.5 border-t border-cyan-500/15 pt-3">
