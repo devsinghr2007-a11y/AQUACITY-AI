@@ -174,16 +174,13 @@ def test_full_backend_flows(monkeypatch):
         assert r_lstats.json()["total_logins"] >= 1
         assert len(r_lstats.json()["occupation_breakdown"]) >= 1
 
-        # 11. Email + Mobile OTP & Worker Signup
+        # 11. Email OTP & Worker Signup (Email verification only)
         test_worker_email = "pytest.worker@svce.edu.in"
         test_worker_mobile = "+919900112233"
         otp_em = client.post("/api/auth/send-otp", json={"target": test_worker_email, "channel": "EMAIL", "purpose": "REGISTER"})
-        otp_mb = client.post("/api/auth/send-otp", json={"target": test_worker_mobile, "channel": "MOBILE", "purpose": "REGISTER"})
-        assert otp_em.status_code == 200 and otp_mb.status_code == 200
+        assert otp_em.status_code == 200
         em_code = otp_em.json()["demo_otp_preview"] or "000000"
-        mb_code = otp_mb.json()["demo_otp_preview"] or "000000"
 
-        # Clean up if leftover from local sqlite run
         r_reg = client.post(
             "/api/auth/register-worker",
             json={
@@ -193,7 +190,6 @@ def test_full_backend_flows(monkeypatch):
                 "email": test_worker_email,
                 "password": "worker123",
                 "email_otp": em_code,
-                "mobile_otp": mb_code,
             },
         )
         assert r_reg.status_code in (200, 409)

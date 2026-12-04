@@ -120,8 +120,8 @@ export const WorkerPortalView: React.FC<WorkerPortalViewProps> = ({
                 <Mail className="h-3 w-3" /> Email Verified ({currentUser.email})
               </span>
               {currentUser.mobile_number && (
-                <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  <Phone className="h-3 w-3" /> Mobile Verified ({currentUser.mobile_number})
+                <span className="flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                  <Phone className="h-3 w-3" /> Mobile: {currentUser.mobile_number}
                 </span>
               )}
             </div>

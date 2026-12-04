@@ -47,15 +47,10 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
   const [regPassword, setRegPassword] = useState("");
 
   const [emailOtp, setEmailOtp] = useState("");
-  const [mobileOtp, setMobileOtp] = useState("");
   const [emailNote, setEmailNote] = useState<string | null>(null);
-  const [mobileNote, setMobileNote] = useState<string | null>(null);
   const [emailDemoOtp, setEmailDemoOtp] = useState<string | null>(null);
-  const [mobileDemoOtp, setMobileDemoOtp] = useState<string | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
-  const [mobileVerified, setMobileVerified] = useState(false);
   const [emailSentReal, setEmailSentReal] = useState(false);
-  const [mobileSentReal, setMobileSentReal] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -75,46 +70,38 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
     }
   };
 
-  const handleSendOtp = async (channel: "EMAIL" | "MOBILE") => {
+  const handleSendEmailOtp = async () => {
     setErrorMsg(null);
-    const target = channel === "EMAIL" ? regEmail.trim() : regMobile.trim();
-    if (!target || target.length < 5) {
-      setErrorMsg(`Please enter a valid ${channel === "EMAIL" ? "email" : "mobile number"} first.`);
+    const target = regEmail.trim();
+    if (!target || !target.includes("@")) {
+      setErrorMsg("Please enter a valid Gmail / email address first.");
       return;
     }
     setBusy(true);
     try {
-      const res = await api.sendOtp(target, channel, "REGISTER");
-      if (channel === "EMAIL") {
-        setEmailVerified(false);
-        setEmailSentReal(Boolean(res.sent_externally));
-        setEmailNote(res.message);
-        setEmailDemoOtp(res.demo_otp_preview || null);
-      } else {
-        setMobileVerified(false);
-        setMobileSentReal(Boolean(res.sent_externally));
-        setMobileNote(res.message);
-        setMobileDemoOtp(res.demo_otp_preview || null);
-      }
+      const res = await api.sendOtp(target, "EMAIL", "REGISTER");
+      setEmailVerified(false);
+      setEmailSentReal(Boolean(res.sent_externally));
+      setEmailNote(res.message);
+      setEmailDemoOtp(res.demo_otp_preview || null);
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to send OTP");
+      setErrorMsg(err.message || "Failed to send Email OTP");
     } finally {
       setBusy(false);
     }
   };
 
-  const handleVerifyOtp = async (channel: "EMAIL" | "MOBILE") => {
+  const handleVerifyEmailOtp = async () => {
     setErrorMsg(null);
-    const target = channel === "EMAIL" ? regEmail.trim() : regMobile.trim();
-    const code = channel === "EMAIL" ? emailOtp.trim() : mobileOtp.trim();
+    const target = regEmail.trim();
+    const code = emailOtp.trim();
     if (!code) return;
     setBusy(true);
     try {
-      await api.verifyOtp(target, channel, code);
-      if (channel === "EMAIL") setEmailVerified(true);
-      else setMobileVerified(true);
+      await api.verifyOtp(target, "EMAIL", code);
+      setEmailVerified(true);
     } catch (err: any) {
-      setErrorMsg(err.message || "OTP verification failed");
+      setErrorMsg(err.message || "Email OTP verification failed");
     } finally {
       setBusy(false);
     }
@@ -166,7 +153,6 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
               password: regPassword,
               department: "Campus Operations",
               email_otp: emailOtp,
-              mobile_otp: mobileOtp,
             })
           : portal === "STAFF"
           ? await api.registerStaff({
@@ -177,7 +163,6 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
               email: regEmail,
               password: regPassword,
               email_otp: emailOtp,
-              mobile_otp: mobileOtp,
             })
           : await api.registerStudent({
               full_name: fullName,
@@ -186,7 +171,6 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
               email: regEmail,
               password: regPassword,
               email_otp: emailOtp,
-              mobile_otp: mobileOtp,
             });
       onAuthenticated(mapUserPayload(res));
     } catch (err: any) {
@@ -483,11 +467,26 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                   )}
                 </div>
 
+                {/* Mobile Number Contact Input (No SMS OTP Required) */}
+                <div>
+                  <label className="mb-1 flex items-center gap-1.5 text-slate-400">
+                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                    Mobile Number (Contact)
+                  </label>
+                  <input
+                    required
+                    value={regMobile}
+                    onChange={(e) => setRegMobile(e.target.value)}
+                    placeholder="+9198XXXXXXXX"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  />
+                </div>
+
                 {/* Email OTP Verification */}
                 <div className="space-y-2 rounded-xl border border-slate-700/70 bg-slate-900/50 p-3">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 font-semibold text-sky-200">
-                      <Mail className="h-3.5 w-3.5" /> Email Verification (OTP sent via email)
+                      <Mail className="h-3.5 w-3.5" /> Email OTP Verification (Sent to Gmail)
                     </span>
                     {emailVerified && (
                       <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300">
@@ -501,13 +500,13 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                       required
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="Email address"
+                      placeholder="Enter Gmail / campus email"
                       className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                     />
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleSendOtp("EMAIL")}
+                      onClick={handleSendEmailOtp}
                       className="rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2 font-semibold text-sky-200"
                     >
                       Send OTP
@@ -540,74 +539,10 @@ export const PortalLandingView: React.FC<PortalLandingViewProps> = ({ onAuthenti
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleVerifyOtp("EMAIL")}
+                      onClick={handleVerifyEmailOtp}
                       className="rounded-xl bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-200"
                     >
-                      Verify
-                    </button>
-                  </div>
-                </div>
-
-                {/* Mobile OTP Verification */}
-                <div className="space-y-2 rounded-xl border border-slate-700/70 bg-slate-900/50 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-semibold text-amber-200">
-                      <Phone className="h-3.5 w-3.5" /> Mobile Number OTP Verification
-                    </span>
-                    {mobileVerified && (
-                      <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Verified
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      required
-                      value={regMobile}
-                      onChange={(e) => setRegMobile(e.target.value)}
-                      placeholder="+9198XXXXXXXX"
-                      className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleSendOtp("MOBILE")}
-                      className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 font-semibold text-amber-200"
-                    >
-                      Send OTP
-                    </button>
-                  </div>
-                  {mobileNote && (
-                    <div className={`rounded-lg border p-2 text-[11px] ${
-                      mobileSentReal
-                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-                        : "border-amber-500/30 bg-amber-500/10 text-amber-100"
-                    }`}>
-                      <p>{mobileNote}</p>
-                      {!mobileSentReal && mobileDemoOtp && (
-                        <details className="mt-1 text-slate-300">
-                          <summary className="cursor-pointer font-semibold text-amber-200">
-                            Local Offline Testing Code (shown only until SMS API is configured)
-                          </summary>
-                          <p className="mt-1 font-mono font-bold text-white">Test OTP: {mobileDemoOtp}</p>
-                        </details>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex gap-2">
-                    <input
-                      value={mobileOtp}
-                      onChange={(e) => setMobileOtp(e.target.value)}
-                      placeholder="6-digit Mobile OTP"
-                      className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-white"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleVerifyOtp("MOBILE")}
-                      className="rounded-xl bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-200"
-                    >
-                      Verify
+                      Verify Email
                     </button>
                   </div>
                 </div>

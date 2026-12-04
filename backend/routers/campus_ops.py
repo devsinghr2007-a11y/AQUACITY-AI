@@ -155,18 +155,12 @@ def verify_auth_otp(payload: OtpVerifyRequest, db: Session = Depends(get_db)):
     return {"verified": True, "target": payload.target.strip(), "channel": payload.channel}
 
 
-def _ensure_email_and_mobile_verified(db: Session, email: str, mobile: str, email_otp: str, mobile_otp: str) -> None:
+def _ensure_email_verified(db: Session, email: str, email_otp: str) -> None:
     email_ok = has_verified_otp(db, email, "EMAIL")
     if not email_ok and email_otp:
         email_ok = verify_otp_code(db, email, "EMAIL", email_otp, consume=True)
     if not email_ok:
-        raise HTTPException(status_code=400, detail="Email OTP verification required. Request & enter your Email OTP first.")
-
-    mobile_ok = has_verified_otp(db, mobile, "MOBILE")
-    if not mobile_ok and mobile_otp:
-        mobile_ok = verify_otp_code(db, mobile, "MOBILE", mobile_otp, consume=True)
-    if not mobile_ok:
-        raise HTTPException(status_code=400, detail="Mobile number OTP verification required. Request & enter your Mobile OTP first.")
+        raise HTTPException(status_code=400, detail="Email OTP verification required. Request & verify your Gmail OTP first.")
 
 
 @router.post("/auth/register-worker", response_model=dict)
@@ -176,7 +170,7 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
     if db.query(AppUser).filter(AppUser.email == clean_email).first():
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
 
-    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+    _ensure_email_verified(db, clean_email, payload.email_otp)
 
     user = AppUser(
         email=clean_email,
@@ -188,7 +182,7 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
         department=payload.department,
         password_hash=_hash_pw(payload.password),
         email_verified=True,
-        mobile_verified=True,
+        mobile_verified=False,
         admin_approved=True,
     )
     db.add(user)
@@ -230,7 +224,7 @@ def register_staff(payload: StaffRegisterRequest, db: Session = Depends(get_db))
     if db.query(AppUser).filter(AppUser.email == clean_email).first():
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
 
-    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+    _ensure_email_verified(db, clean_email, payload.email_otp)
 
     user = AppUser(
         email=clean_email,
@@ -242,7 +236,7 @@ def register_staff(payload: StaffRegisterRequest, db: Session = Depends(get_db))
         department=payload.department,
         password_hash=_hash_pw(payload.password),
         email_verified=True,
-        mobile_verified=True,
+        mobile_verified=False,
         admin_approved=True,
     )
     db.add(user)
@@ -284,7 +278,7 @@ def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_
     if db.query(AppUser).filter(AppUser.email == clean_email).first():
         raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
 
-    _ensure_email_and_mobile_verified(db, clean_email, clean_mobile, payload.email_otp, payload.mobile_otp)
+    _ensure_email_verified(db, clean_email, payload.email_otp)
 
     user = AppUser(
         email=clean_email,
@@ -296,7 +290,7 @@ def register_student(payload: StudentRegisterRequest, db: Session = Depends(get_
         department=payload.department,
         password_hash=_hash_pw(payload.password),
         email_verified=True,
-        mobile_verified=True,
+        mobile_verified=False,
         admin_approved=True,
     )
     db.add(user)
@@ -458,10 +452,6 @@ class OtpGatewayConfigRequest(BaseModel):
     smtp_port: str = "587"
     smtp_user: str = ""
     smtp_password: str = ""
-    fast2sms_api_key: str = ""
-    twilio_account_sid: str = ""
-    twilio_auth_token: str = ""
-    twilio_from_number: str = ""
     otp_strict_live: bool = False
 
 
@@ -479,10 +469,6 @@ def update_otp_gateway_config(payload: OtpGatewayConfigRequest):
         "SMTP_PASSWORD": payload.smtp_password,
         "SMTP_FROM_EMAIL": payload.smtp_user,
         "SMTP_USE_TLS": "true",
-        "FAST2SMS_API_KEY": payload.fast2sms_api_key,
-        "TWILIO_ACCOUNT_SID": payload.twilio_account_sid,
-        "TWILIO_AUTH_TOKEN": payload.twilio_auth_token,
-        "TWILIO_FROM_NUMBER": payload.twilio_from_number,
         "OTP_STRICT_LIVE": "true" if payload.otp_strict_live else "false",
     }
     return save_otp_gateway_config(updates)

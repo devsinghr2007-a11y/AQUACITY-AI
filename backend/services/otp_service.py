@@ -3,12 +3,10 @@ from email.message import EmailMessage
 import logging
 import os
 from pathlib import Path
-import re
 import secrets
 import smtplib
 
 from dotenv import dotenv_values, load_dotenv
-import httpx
 from sqlalchemy.orm import Session
 
 from database.models import OtpVerification
@@ -23,23 +21,6 @@ def _reload_env() -> None:
         return
     if ENV_PATH.exists():
         load_dotenv(ENV_PATH, override=True)
-
-
-def _normalize_mobile_10(mobile: str) -> str:
-    digits = re.sub(r"\D", "", mobile or "")
-    if len(digits) > 10 and digits.startswith("91"):
-        return digits[-10:]
-    return digits[-10:] if len(digits) >= 10 else digits
-
-
-def _normalize_e164(mobile: str) -> str:
-    cleaned = re.sub(r"[^\d+]", "", (mobile or "").strip())
-    if cleaned.startswith("+"):
-        return cleaned
-    digits = re.sub(r"\D", "", cleaned)
-    if len(digits) == 10:
-        return f"+91{digits}"
-    return f"+{digits}" if digits else ""
 
 
 def send_email_via_smtp(recipient_email: str, otp_code: str, purpose: str) -> tuple[bool, str]:
@@ -104,86 +85,21 @@ def send_email_via_smtp(recipient_email: str, otp_code: str, purpose: str) -> tu
         return False, f"Gmail SMTP error ({exc.__class__.__name__}: check App Password & TLS settings)."
 
 
-def send_sms_via_gateway(recipient_mobile: str, otp_code: str, purpose: str) -> tuple[bool, str, str]:
-    """Send 6-digit OTP SMS via Twilio or Fast2SMS if configured in .env."""
+def issue_otp(db: Session, target: str, channel: str = "EMAIL", purpose: str = "REGISTER") -> dict:
     _reload_env()
-    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
-    twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-    twilio_from = os.getenv("TWILIO_FROM_NUMBER", "").strip()
-    fast2sms_key = os.getenv("FAST2SMS_API_KEY", "").strip()
-
-    body_text = f"SVCE AQUACITY AI: Your {purpose.title()} OTP verification code is {otp_code}. Valid for 10 mins."
-
-    if twilio_sid and twilio_token and twilio_from:
-        e164 = _normalize_e164(recipient_mobile)
-        payload = {"To": e164, "Body": body_text}
-        if twilio_from.startswith("MG"):
-            payload["MessagingServiceSid"] = twilio_from
-        else:
-            payload["From"] = _normalize_e164(twilio_from)
-        try:
-            resp = httpx.post(
-                f"https://api.twilio.com/2010-04-01/Accounts/{twilio_sid}/Messages.json",
-                auth=(twilio_sid, twilio_token),
-                data=payload,
-                timeout=10.0,
-            )
-            if 200 <= resp.status_code < 300:
-                return True, f"OTP SMS sent directly to {e164} via Twilio.", "TWILIO_SMS_SENT"
-            err_msg = f"HTTP {resp.status_code}"
-            try:
-                err_data = resp.json()
-                err_msg = f"{err_data.get('message', err_msg)} (Code {err_data.get('code', '')})"
-            except Exception:
-                pass
-            return False, f"Twilio SMS rejected: {err_msg}", "SIMULATED_LOCAL_OTP"
-        except Exception as exc:
-            logger.warning("Twilio SMS error: %s", exc)
-            return False, f"Twilio SMS connection error ({exc.__class__.__name__}).", "SIMULATED_LOCAL_OTP"
-
-    if fast2sms_key:
-        num10 = _normalize_mobile_10(recipient_mobile)
-        try:
-            resp = httpx.post(
-                "https://www.fast2sms.com/dev/bulkV2",
-                headers={"authorization": fast2sms_key, "Content-Type": "application/json"},
-                json={"route": "q", "message": body_text, "language": "english", "numbers": num10},
-                timeout=10.0,
-            )
-            data = resp.json() if resp.content else {}
-            if resp.status_code == 200 and data.get("return") is True:
-                return True, f"OTP SMS sent directly to {recipient_mobile} via Fast2SMS.", "FAST2SMS_SENT"
-            return False, f"Fast2SMS error: {data.get('message', f'HTTP {resp.status_code}')}", "SIMULATED_LOCAL_OTP"
-        except Exception as exc:
-            logger.warning("Fast2SMS error: %s", exc)
-            return False, f"Fast2SMS connection error ({exc.__class__.__name__}).", "SIMULATED_LOCAL_OTP"
-
-    return (
-        False,
-        "SMS Gateway not configured yet in .env. Add Twilio or Fast2SMS API key in /admin -> System Settings.",
-        "SIMULATED_LOCAL_OTP",
-    )
-
-
-def issue_otp(db: Session, target: str, channel: str, purpose: str = "REGISTER") -> dict:
-    _reload_env()
-    clean_target = target.strip().lower() if channel == "EMAIL" else target.strip()
+    clean_target = target.strip().lower()
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
 
     db.query(OtpVerification).filter(
         OtpVerification.target == clean_target,
-        OtpVerification.channel == channel,
+        OtpVerification.channel == "EMAIL",
         OtpVerification.verified == False,  # noqa: E712
     ).delete()
 
     strict_live = os.getenv("OTP_STRICT_LIVE", "false").lower() == "true"
-
-    if channel == "EMAIL":
-        sent_real, status_note = send_email_via_smtp(clean_target, otp_code, purpose)
-        delivery_mode = "SMTP_EMAIL_SENT" if sent_real else "SIMULATED_LOCAL_OTP"
-    else:
-        sent_real, status_note, delivery_mode = send_sms_via_gateway(clean_target, otp_code, purpose)
+    sent_real, status_note = send_email_via_smtp(clean_target, otp_code, purpose)
+    delivery_mode = "SMTP_EMAIL_SENT" if sent_real else "SIMULATED_LOCAL_OTP"
 
     if not sent_real and strict_live:
         from fastapi import HTTPException
@@ -191,7 +107,7 @@ def issue_otp(db: Session, target: str, channel: str, purpose: str = "REGISTER")
 
     record = OtpVerification(
         target=clean_target,
-        channel=channel,
+        channel="EMAIL",
         otp_code=otp_code,
         purpose=purpose,
         delivery_mode=delivery_mode,
@@ -201,15 +117,10 @@ def issue_otp(db: Session, target: str, channel: str, purpose: str = "REGISTER")
     db.add(record)
     db.commit()
 
-    logger.info(
-        "OTP issued for %s (%s) delivery=%s",
-        clean_target,
-        channel,
-        delivery_mode,
-    )
+    logger.info("Email OTP issued for %s delivery=%s", clean_target, delivery_mode)
     return {
         "target": clean_target,
-        "channel": channel,
+        "channel": "EMAIL",
         "delivery_mode": delivery_mode,
         "sent_externally": sent_real,
         "message": status_note,
@@ -222,28 +133,22 @@ def get_otp_gateway_status() -> dict:
     _reload_env()
     smtp_user = os.getenv("SMTP_USER", "").strip()
     smtp_pass = os.getenv("SMTP_PASSWORD", "").strip()
-    smtp_host = os.getenv("SMTP_HOST", "").strip() or ("smtp.gmail.com" if smtp_user else "")
-    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
-    twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-    twilio_from = os.getenv("TWILIO_FROM_NUMBER", "").strip()
-    fast2sms_key = os.getenv("FAST2SMS_API_KEY", "").strip()
+    smtp_from = os.getenv("SMTP_FROM_EMAIL", "").strip()
+    login_user = smtp_user if "@" in smtp_user else (smtp_from if "@" in smtp_from else smtp_user)
+    smtp_host = os.getenv("SMTP_HOST", "").strip() or ("smtp.gmail.com" if login_user else "")
     strict_live = os.getenv("OTP_STRICT_LIVE", "false").lower() == "true"
 
-    sms_provider = "TWILIO" if (twilio_sid and twilio_token and twilio_from) else ("FAST2SMS" if fast2sms_key else "NONE")
     return {
-        "email_configured": bool(smtp_host and smtp_user and smtp_pass),
+        "email_configured": bool(smtp_host and login_user and smtp_pass),
         "smtp_host": smtp_host or "smtp.gmail.com",
         "smtp_port": int(os.getenv("SMTP_PORT", "587") or "587"),
-        "smtp_user": smtp_user,
-        "sms_configured": sms_provider != "NONE",
-        "sms_provider": sms_provider,
-        "twilio_from_number": twilio_from,
+        "smtp_user": login_user,
         "strict_live": strict_live,
     }
 
 
 def save_otp_gateway_config(updates: dict[str, str]) -> dict:
-    """Persist Gmail SMTP & SMS gateway credentials cleanly into local .env (gitignored)."""
+    """Persist Gmail SMTP credentials cleanly into local .env (gitignored)."""
     existing: dict[str, str] = {}
     if ENV_PATH.exists():
         raw_vals = dotenv_values(ENV_PATH)
@@ -264,13 +169,13 @@ def save_otp_gateway_config(updates: dict[str, str]) -> dict:
 
 
 def verify_otp_code(db: Session, target: str, channel: str, otp_code: str, consume: bool = True) -> bool:
-    clean_target = target.strip().lower() if channel == "EMAIL" else target.strip()
+    clean_target = target.strip().lower()
     now = datetime.now(timezone.utc)
     rec = (
         db.query(OtpVerification)
         .filter(
             OtpVerification.target == clean_target,
-            OtpVerification.channel == channel,
+            OtpVerification.channel == "EMAIL",
             OtpVerification.otp_code == otp_code.strip(),
         )
         .order_by(OtpVerification.created_at.desc())
@@ -289,14 +194,14 @@ def verify_otp_code(db: Session, target: str, channel: str, otp_code: str, consu
     return True
 
 
-def has_verified_otp(db: Session, target: str, channel: str) -> bool:
-    clean_target = target.strip().lower() if channel == "EMAIL" else target.strip()
+def has_verified_otp(db: Session, target: str, channel: str = "EMAIL") -> bool:
+    clean_target = target.strip().lower()
     now = datetime.now(timezone.utc)
     rec = (
         db.query(OtpVerification)
         .filter(
             OtpVerification.target == clean_target,
-            OtpVerification.channel == channel,
+            OtpVerification.channel == "EMAIL",
             OtpVerification.verified == True,  # noqa: E712
         )
         .order_by(OtpVerification.created_at.desc())
