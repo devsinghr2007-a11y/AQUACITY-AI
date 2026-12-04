@@ -68,6 +68,8 @@ def init_db() -> None:
         for ddl in (
             "ALTER TABLE citizen_complaints ADD COLUMN priority VARCHAR(24) DEFAULT 'MEDIUM'",
             "ALTER TABLE citizen_complaints ADD COLUMN ai_recommendation TEXT",
+            "ALTER TABLE citizen_complaints ADD COLUMN qr_location_code VARCHAR(64)",
+            "ALTER TABLE citizen_complaints ADD COLUMN assigned_team VARCHAR(96)",
         ):
             try:
                 conn.execute(text(ddl))

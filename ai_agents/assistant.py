@@ -45,6 +45,68 @@ def answer_aquacity_question(db: Session, question: str) -> dict:
         {"source": "AI_SIMULATION_FORECAST", "label": f"{len(preds)} recent prediction records"},
     ]
 
+    if "rainwater" in q or "harvest" in q:
+        roof_m2 = 5400.0
+        coeff = 0.82
+        sample_mm = 38.0
+        est_l = round(sample_mm * roof_m2 * coeff, 0)
+        return {
+            "answer": (
+                f"**SVCE Rainwater Harvesting Estimate (`SIMULATION_MODEL`):**\n"
+                f"- Formula: `Harvested Water (L) = Rainfall (mm) × Roof Area (5,400 m²) × Runoff Coeff (0.82)`\n"
+                f"- For a **38 mm** Bengaluru storm event, SVCE roofs can harvest **~{est_l:,.0f} L** into rainwater storage (`TANK-03`).\n"
+                f"- Open the **Rainwater Harvesting** tab to adjust rainfall mm, duration, and tank capacity interactively."
+            ),
+            "confidence": 0.94,
+            "citations": [{"source": "VIRTUAL_IOT_SIMULATOR", "label": "SVCE 5,400 m² Roof Catchment"}],
+        }
+
+    if "unavailable" in q or "what happens" in q or "offline" in q:
+        if not tank_stats_sorted:
+            return {"answer": "No tank records available.", "confidence": 0.5, "citations": citations}
+        t_big = max(tank_stats, key=lambda t: t["cap"])
+        total_cap = sum(t["cap"] for t in tank_stats)
+        total_vol = sum(t["vol"] for t in tank_stats)
+        rem_cap = max(1.0, total_cap - t_big["cap"])
+        rem_vol = max(0.0, total_vol - t_big["vol"])
+        return {
+            "answer": (
+                f"**What-If Analysis (If {t_big['name']} / {t_big['id']} Becomes Unavailable):**\n"
+                f"- Campus capacity drops from **{total_cap:,.0f} L** to **{rem_cap:,.0f} L**, losing **{t_big['vol']:,.0f} L** active reserve.\n"
+                f"- Remaining campus reserve: **{rem_vol:,.0f} L** ({(rem_vol / rem_cap) * 100:.1f}%).\n"
+                f"- **Mitigation:** Open the **What-If Simulator** tab to run full side-by-side comparisons and activate bypass manifold transfers."
+            ),
+            "confidence": 0.91,
+            "citations": citations,
+        }
+
+    if "sustainability" in q or "improve" in q and "score" in q:
+        leak_cnt = sum(1 for t in tank_stats if t["leaking"])
+        over_cnt = sum(1 for b in bins if b.is_overflowing or b.fill_percentage >= 95.0)
+        return {
+            "answer": (
+                f"**How SVCE Can Improve Its Sustainability Score (Live Diagnostic):**\n"
+                f"1. **Leakage Prevention:** Currently **{leak_cnt}** tank(s) have suspected leaks — inspecting & sealing recovers lost L/min and raises Leakage Prevention score.\n"
+                f"2. **Overflow Elimination:** **{over_cnt}** smart bin(s) are overflowing — dispatching OR-Tools EV routes removes overflow penalties.\n"
+                f"3. **Rainwater & Student Participation:** Route monsoon rooftop runoff to `TANK-03` and resolve verified QR student complaints."
+            ),
+            "confidence": 0.93,
+            "citations": citations,
+        }
+
+    if "lowest" in q and "tank" in q:
+        if not tank_stats_sorted:
+            return {"answer": "No tanks found.", "confidence": 0.5, "citations": citations}
+        low = tank_stats_sorted[0]
+        return {
+            "answer": (
+                f"According to **VIRTUAL_IOT_SIMULATOR**, **{low['name']} ({low['id']})** in **{low['zone']}** "
+                f"currently has the lowest water level at **{low['pct']}%** ({low['vol']:,.0f} / {low['cap']:,.0f} L)."
+            ),
+            "confidence": 0.97,
+            "citations": citations,
+        }
+
     if "reduce" in q or "wastage" in q or "save water" in q or "conserve" in q:
         leaking = [t for t in tank_stats if t["leaking"]]
         leak_total = sum(t["leak_lpm"] for t in leaking)

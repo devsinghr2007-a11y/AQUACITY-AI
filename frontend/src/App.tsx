@@ -24,10 +24,17 @@ import { AnalyticsView } from "./views/AnalyticsView";
 import { ChatbotView } from "./views/ChatbotView";
 import { CitizenPortalView } from "./views/CitizenPortalView";
 import { DashboardView } from "./views/DashboardView";
+import { DemandPredictionView } from "./views/DemandPredictionView";
 import { DigitalTwinView } from "./views/DigitalTwinView";
+import { EmergencyMapView } from "./views/EmergencyMapView";
 import { MultiAgentView } from "./views/MultiAgentView";
+import { RainwaterView } from "./views/RainwaterView";
+import { ReportsView } from "./views/ReportsView";
+import { SettingsView } from "./views/SettingsView";
+import { SustainabilityView } from "./views/SustainabilityView";
 import { TankSimulatorView } from "./views/TankSimulatorView";
 import { WasteManagementView } from "./views/WasteManagementView";
+import { WhatIfSimulatorView } from "./views/WhatIfSimulatorView";
 
 export function App() {
   const [activeView, setActiveView] = useState<ViewKey>("dashboard");
@@ -49,6 +56,7 @@ export function App() {
   const [runningAgents, setRunningAgents] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ email: string; role: string; name: string } | null>(null);
 
   const [toasts, setToasts] = useState<AppNotification[]>([]);
   const [notifHistory, setNotifHistory] = useState<AppNotification[]>([]);
@@ -226,9 +234,9 @@ export function App() {
     return created;
   };
 
-  const handleVerifyComplaint = async (id: number, status: string, notes: string) => {
+  const handleVerifyComplaint = async (id: number, status: string, notes: string, assignedTeam?: string) => {
     try {
-      const updated = await api.verifyComplaint(id, status, "Municipal Inspector", notes);
+      const updated = await api.verifyComplaint(id, status, currentUser?.name || "Municipal Inspector", notes, assignedTeam);
       pushNotification("Complaint Updated", `${updated.tracking_code} marked ${updated.status}`, "success");
       await refreshAll();
     } catch (err: any) {
@@ -351,6 +359,9 @@ export function App() {
               onCollect={handleCollectBin}
             />
           )}
+          {activeView === "rainwater" && <RainwaterView />}
+          {activeView === "ai-predictions" && <DemandPredictionView />}
+          {activeView === "what-if" && <WhatIfSimulatorView tanks={tanks} />}
           {activeView === "multi-agent" && (
             <MultiAgentView
               executions={executions}
@@ -362,6 +373,7 @@ export function App() {
               runningAgents={runningAgents}
             />
           )}
+          {activeView === "emergency-map" && <EmergencyMapView />}
           {activeView === "chatbot" && <ChatbotView />}
           {activeView === "citizen-portal" && (
             <CitizenPortalView
@@ -370,10 +382,22 @@ export function App() {
               onVerifyComplaint={handleVerifyComplaint}
             />
           )}
+          {activeView === "sustainability" && <SustainabilityView />}
+          {activeView === "reports" && (
+            <ReportsView health={health} tanks={tanks} bins={bins} predictions={predictions} />
+          )}
           {activeView === "alerts" && (
             <AlertsView alerts={alerts} onAcknowledge={handleAcknowledgeAlert} onApprove={handleApproveAlert} />
           )}
           {activeView === "analytics" && <AnalyticsView analytics={analytics} />}
+          {activeView === "settings" && (
+            <SettingsView
+              health={health}
+              currentUser={currentUser}
+              onAuthChange={setCurrentUser}
+              onRefresh={refreshAll}
+            />
+          )}
         </main>
       </div>
 

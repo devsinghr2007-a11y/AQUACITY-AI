@@ -7,7 +7,21 @@ from fastapi.staticfiles import StaticFiles
 
 from ai_agents.graph import run_aquacity_agents
 from backend.config import APP_NAME, AUTO_RUN_SIMULATION, CORS_ORIGINS, SIMULATION_TICK_SECONDS, UPLOAD_DIR
-from backend.routers import agents, alerts, analytics, chat, complaints, predictions, system, tanks, telemetry, waste
+from backend.routers import (
+    agents,
+    alerts,
+    analytics,
+    campus_ops,
+    chat,
+    complaints,
+    predictions,
+    system,
+    tanks,
+    telemetry,
+    waste,
+    waste_intel,
+    water_intel,
+)
 from backend.ws_hub import ws_hub
 from database.models import AgentExecution
 from database.seed import seed_database
@@ -63,6 +77,9 @@ app.include_router(alerts.router)
 app.include_router(complaints.router)
 app.include_router(analytics.router)
 app.include_router(chat.router)
+app.include_router(water_intel.router)
+app.include_router(waste_intel.router)
+app.include_router(campus_ops.router)
 
 
 @app.websocket("/ws/live")

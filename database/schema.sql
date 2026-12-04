@@ -146,6 +146,8 @@ CREATE TABLE IF NOT EXISTS citizen_complaints (
     description TEXT NOT NULL,
     priority VARCHAR(24) NOT NULL DEFAULT 'MEDIUM',
     ai_recommendation TEXT,
+    qr_location_code VARCHAR(64),
+    assigned_team VARCHAR(96),
     photo_url VARCHAR(255),
     status VARCHAR(32) NOT NULL DEFAULT 'SUBMITTED',
     data_source VARCHAR(64) NOT NULL DEFAULT 'CITIZEN_REPORT_UNVERIFIED',
@@ -153,4 +155,42 @@ CREATE TABLE IF NOT EXISTS citizen_complaints (
     verified_by VARCHAR(64),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS campus_profiles (
+    id VARCHAR(32) PRIMARY KEY,
+    name VARCHAR(160) NOT NULL,
+    city VARCHAR(80) NOT NULL,
+    students_count INTEGER NOT NULL DEFAULT 3200,
+    roof_area_m2 DOUBLE PRECISION NOT NULL DEFAULT 4200.0,
+    water_capacity_liters DOUBLE PRECISION NOT NULL DEFAULT 170000.0,
+    sustainability_score DOUBLE PRECISION NOT NULL DEFAULT 78.5,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS green_champions (
+    id SERIAL PRIMARY KEY,
+    student_name VARCHAR(120) NOT NULL,
+    usn VARCHAR(32) UNIQUE NOT NULL,
+    department VARCHAR(64) NOT NULL,
+    green_points INTEGER NOT NULL DEFAULT 0,
+    badges_json TEXT NOT NULL DEFAULT '[]',
+    valid_reports_count INTEGER NOT NULL DEFAULT 0,
+    false_reports_count INTEGER NOT NULL DEFAULT 0,
+    water_saved_liters DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    waste_sorted_kg DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    last_award_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS waste_classification_logs (
+    id SERIAL PRIMARY KEY,
+    filename VARCHAR(160) NOT NULL,
+    predicted_category VARCHAR(48) NOT NULL,
+    confidence DOUBLE PRECISION NOT NULL,
+    recommended_bin VARCHAR(64) NOT NULL,
+    disposal_note TEXT NOT NULL,
+    corrected_category VARCHAR(48),
+    is_corrected BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

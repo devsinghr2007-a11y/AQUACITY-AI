@@ -181,6 +181,8 @@ class CitizenComplaint(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     priority: Mapped[str] = mapped_column(String(24), default="MEDIUM")
     ai_recommendation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    qr_location_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    assigned_team: Mapped[str | None] = mapped_column(String(96), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="SUBMITTED")
     data_source: Mapped[str] = mapped_column(String(64), default="CITIZEN_REPORT_UNVERIFIED")
@@ -188,3 +190,47 @@ class CitizenComplaint(Base):
     verified_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class CampusProfile(Base):
+    __tablename__ = "campus_profiles"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    students_count: Mapped[int] = mapped_column(Integer, default=3200)
+    roof_area_m2: Mapped[float] = mapped_column(Float, default=4200.0)
+    water_capacity_liters: Mapped[float] = mapped_column(Float, default=170000.0)
+    sustainability_score: Mapped[float] = mapped_column(Float, default=78.5)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GreenChampion(Base):
+    __tablename__ = "green_champions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    student_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    usn: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    department: Mapped[str] = mapped_column(String(64), nullable=False)
+    green_points: Mapped[int] = mapped_column(Integer, default=0)
+    badges_json: Mapped[str] = mapped_column(Text, default="[]")
+    valid_reports_count: Mapped[int] = mapped_column(Integer, default=0)
+    false_reports_count: Mapped[int] = mapped_column(Integer, default=0)
+    water_saved_liters: Mapped[float] = mapped_column(Float, default=0.0)
+    waste_sorted_kg: Mapped[float] = mapped_column(Float, default=0.0)
+    last_award_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WasteClassificationLog(Base):
+    __tablename__ = "waste_classification_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    filename: Mapped[str] = mapped_column(String(160), nullable=False)
+    predicted_category: Mapped[str] = mapped_column(String(48), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    recommended_bin: Mapped[str] = mapped_column(String(64), nullable=False)
+    disposal_note: Mapped[str] = mapped_column(Text, nullable=False)
+    corrected_category: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    is_corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

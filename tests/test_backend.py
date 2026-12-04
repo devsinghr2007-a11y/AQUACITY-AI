@@ -76,3 +76,40 @@ def test_full_backend_flows():
         # 7. Analytics & Alerts
         assert client.get("/api/analytics/overview").status_code == 200
         assert client.get("/api/alerts").status_code == 200
+
+        # 8. Leak Detective, Rainwater, What-If, Scikit-learn Demand
+        r_leak = client.get("/api/leak-detective/scan")
+        assert r_leak.status_code == 200
+        assert "findings" in r_leak.json()
+
+        r_rain = client.post("/api/rainwater/simulate", json={"rainfall_mm": 40, "duration_hours": 2, "roof_area_m2": 5000, "runoff_coefficient": 0.8, "tank_capacity_liters": 200000})
+        assert r_rain.status_code == 200
+        assert r_rain.json()["total_harvested_liters"] == 160000.0
+
+        r_wif = client.post("/api/scenarios/run", json={"scenario_key": "consumption_up_40"})
+        assert r_wif.status_code == 200
+        assert r_wif.json()["simulated"]["consumption_lpm"] > r_wif.json()["baseline"]["consumption_lpm"]
+
+        r_dem = client.post("/api/demand/predict", json={"students_count": 3450, "expected_attendance_pct": 90, "rainfall_mm": 10, "tank_capacity_liters": 170000, "horizon_hours": 24})
+        assert r_dem.status_code == 200
+        assert len(r_dem.json()["forecast_series"]) == 24
+
+        # 9. OR-Tools Route Optimization, Emergency Map, Sustainability, Finance, Champions, Campuses, PDF, Auth
+        r_opt = client.post("/api/waste/optimize-route", json={"num_vehicles": 2, "min_fill_pct": 40})
+        assert r_opt.status_code == 200
+        assert r_opt.json()["solver"] == "Google OR-Tools CVRP"
+
+        assert client.get("/api/emergency/incidents").status_code == 200
+        assert client.get("/api/sustainability/breakdown").status_code == 200
+        assert client.post("/api/finance/calculate", json={"water_cost_per_1000l_inr": 68, "collection_cost_per_trip_inr": 420, "trips_per_week": 14, "proposed_upgrade_cost_inr": 185000}).status_code == 200
+        assert client.get("/api/champions").status_code == 200
+        assert client.get("/api/campuses").status_code == 200
+
+        r_pdf = client.get("/api/reports/pdf?period=weekly")
+        assert r_pdf.status_code == 200
+        assert r_pdf.headers["content-type"] == "application/pdf"
+        assert r_pdf.content.startswith(b"%PDF")
+
+        r_auth = client.post("/api/auth/login", json={"email": "admin@svce.edu.in", "password": "admin123"})
+        assert r_auth.status_code == 200
+        assert r_auth.json()["user"]["role"] == "ADMIN"

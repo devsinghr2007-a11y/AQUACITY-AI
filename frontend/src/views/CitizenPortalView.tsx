@@ -1,20 +1,20 @@
 import React, { useState } from "react";
-import { Bot, CheckCircle2, FileImage, MapPin, Search, ShieldCheck, Upload } from "lucide-react";
+import { Bot, CheckCircle2, FileImage, MapPin, QrCode, Search, ShieldCheck, Upload } from "lucide-react";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import type { CitizenComplaint } from "../types/aquacity";
 
 interface CitizenPortalViewProps {
   complaints: CitizenComplaint[];
   onSubmitComplaint: (formData: FormData) => Promise<CitizenComplaint>;
-  onVerifyComplaint: (id: number, status: string, notes: string) => Promise<void>;
+  onVerifyComplaint: (id: number, status: string, notes: string, assignedTeam?: string) => Promise<void>;
 }
 
-const SVCE_ZONES = [
-  "Main Pyramid & Auditorium Block",
-  "North Academic Block",
-  "Amphitheatre & Central Courtyard",
-  "East Labs & Canteen Zone",
-  "West Campus Entrance & Parking",
+const QR_PRESETS = [
+  { code: "SVCE-QR-PYRAMID-01", zone: "Main Pyramid & Auditorium Block", location: "Pyramid Block Ground Portico & Restrooms" },
+  { code: "SVCE-QR-NORTH-02", zone: "North Academic Block", location: "North Wing 1st Floor CSE/ECE Corridor" },
+  { code: "SVCE-QR-AMPHI-03", zone: "Amphitheatre & Central Courtyard", location: "Stepped Amphitheatre & Courtyard Sump" },
+  { code: "SVCE-QR-CANTEEN-04", zone: "East Labs & Canteen Zone", location: "Student Cafeteria & East Solar Promenade" },
+  { code: "SVCE-QR-HOSTEL-05", zone: "West Campus Entrance & Parking", location: "Main Gate & Hostel Approach Road" },
 ];
 
 export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
@@ -27,7 +27,8 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
   const [contactInfo, setContactInfo] = useState("");
   const [category, setCategory] = useState<CitizenComplaint["category"]>("WATER_LEAKAGE");
   const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL">("HIGH");
-  const [zone, setZone] = useState(SVCE_ZONES[0]);
+  const [qrCode, setQrCode] = useState("");
+  const [zone, setZone] = useState(QR_PRESETS[0].zone);
   const [locationText, setLocationText] = useState("");
   const [description, setDescription] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -35,6 +36,15 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
   const [submittedCode, setSubmittedCode] = useState<string | null>(null);
   const [searchCode, setSearchCode] = useState("");
   const [adminNotes, setAdminNotes] = useState<Record<number, string>>({});
+
+  const applyQrPreset = (code: string) => {
+    setQrCode(code);
+    const match = QR_PRESETS.find((q) => q.code === code);
+    if (match) {
+      setZone(match.zone);
+      setLocationText(match.location);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +58,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
       fd.append("zone", zone);
       fd.append("location_text", locationText);
       fd.append("description", description);
+      if (qrCode) fd.append("qr_location_code", qrCode);
       if (photo) fd.append("photo", photo);
       const created = await onSubmitComplaint(fd);
       setSubmittedCode(created.tracking_code);
@@ -55,6 +66,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
       setContactInfo("");
       setLocationText("");
       setDescription("");
+      setQrCode("");
       setPhoto(null);
     } finally {
       setSubmitting(false);
@@ -69,9 +81,9 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-white">SVCE Campus Citizen Complaint Portal</h2>
+          <h2 className="font-display text-2xl font-bold text-white">QR-Based Student &amp; Staff Complaint Portal</h2>
           <p className="text-sm text-slate-400">
-            Students &amp; staff report water leaks, wastage, empty tanks, overflowing bins, uncollected waste, or sanitation issues — connected directly to AI triage agents and admin verification.
+            Scan a campus QR location tag to auto-fill SVCE building coordinates, submit issues with evidence photos, and track 5-stage AI-triaged resolution.
           </p>
         </div>
         <div className="flex rounded-xl border border-white/10 bg-black/40 p-1 text-xs">
@@ -81,7 +93,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
               tab === "citizen" ? "bg-cyan-500/25 text-cyan-200" : "text-slate-400 hover:text-white"
             }`}
           >
-            Student &amp; Staff Reporting
+            QR Report &amp; Tracking
           </button>
           <button
             onClick={() => setTab("admin")}
@@ -97,7 +109,34 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
       {tab === "citizen" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <form onSubmit={handleSubmit} className="glass-panel space-y-3.5 rounded-2xl p-5 lg:col-span-6">
-            <h3 className="font-display text-base font-semibold text-white">Submit SVCE Campus Sanitation / Water Report</h3>
+            <h3 className="font-display text-base font-semibold text-white">Submit SVCE Campus Issue</h3>
+
+            {/* QR Campus Location Simulator */}
+            <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/5 p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-semibold text-cyan-200">
+                  <QrCode className="h-4 w-4" />
+                  QR Location Quick-Scan (Auto-Fills Building &amp; Zone)
+                </span>
+                {qrCode && <span className="font-mono text-[10px] text-emerald-300">{qrCode}</span>}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {QR_PRESETS.map((q) => (
+                  <button
+                    key={q.code}
+                    type="button"
+                    onClick={() => applyQrPreset(q.code)}
+                    className={`rounded-lg border px-2 py-1 font-mono text-[10px] transition ${
+                      qrCode === q.code
+                        ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                        : "border-white/10 bg-black/30 text-slate-300 hover:border-cyan-400/40"
+                    }`}
+                  >
+                    {q.code}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {submittedCode && (
               <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
@@ -131,10 +170,10 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
               >
                 <option value="WATER_LEAKAGE">Water Leakage</option>
                 <option value="WATER_WASTAGE">Water Wastage</option>
-                <option value="WATER_SHORTAGE">Empty Water Tank / Shortage</option>
+                <option value="WATER_SHORTAGE">Empty Tank / Shortage</option>
                 <option value="OVERFLOWING_BIN">Overflowing Dustbin</option>
                 <option value="UNCOLLECTED_WASTE">Uncollected Waste</option>
-                <option value="SANITATION_OTHER">Other Campus Sanitation</option>
+                <option value="SANITATION_OTHER">Campus Sanitation</option>
               </select>
               <select
                 value={priority}
@@ -151,9 +190,9 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                 onChange={(e) => setZone(e.target.value)}
                 className="rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
               >
-                {SVCE_ZONES.map((z) => (
-                  <option key={z} value={z}>
-                    {z}
+                {QR_PRESETS.map((z) => (
+                  <option key={z.zone} value={z.zone}>
+                    {z.zone}
                   </option>
                 ))}
               </select>
@@ -161,7 +200,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
 
             <input
               required
-              placeholder="Campus Building / Floor / Landmark (e.g., Pyramid Block 2nd Floor)"
+              placeholder="Campus Building / Floor / Landmark"
               value={locationText}
               onChange={(e) => setLocationText(e.target.value)}
               className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
@@ -181,12 +220,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                 <Upload className="h-4 w-4" />
                 {photo ? photo.name : "Upload Evidence Photograph (PNG/JPG/WEBP)"}
               </span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-              />
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
             </label>
 
             <button
@@ -212,28 +246,29 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
               </div>
             </div>
 
-            <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-[480px] space-y-2.5 overflow-y-auto pr-1">
               {filtered.map((c) => (
                 <div key={c.id} className="rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-cyan-300">{c.tracking_code}</span>
+                      {c.qr_location_code && (
+                        <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] text-cyan-200">
+                          {c.qr_location_code}
+                        </span>
+                      )}
                       <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
                         {c.priority || "MEDIUM"}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <ProvenanceBadge source={c.data_source} compact />
-                      <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white">
-                        {c.status}
-                      </span>
+                      <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white">{c.status}</span>
                     </div>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between">
                     <p className="font-semibold text-white">{c.category.replace(/_/g, " ")}</p>
-                    <span className="font-mono text-[10px] text-slate-400">
-                      {new Date(c.created_at).toLocaleDateString()}
-                    </span>
+                    <span className="font-mono text-[10px] text-slate-400">{new Date(c.created_at).toLocaleDateString()}</span>
                   </div>
                   <p className="mt-0.5 flex items-center gap-1 text-slate-400">
                     <MapPin className="h-3 w-3 text-cyan-400" />
@@ -247,12 +282,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                     </div>
                   )}
                   {c.photo_url && (
-                    <a
-                      href={c.photo_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 text-cyan-300 hover:underline"
-                    >
+                    <a href={c.photo_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-cyan-300 hover:underline">
                       <FileImage className="h-3.5 w-3.5" />
                       View Uploaded Photo
                     </a>
@@ -271,7 +301,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
         <div className="glass-panel rounded-2xl p-5">
           <div className="mb-4 flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-purple-300" />
-            <h3 className="font-display text-base font-semibold text-white">Administrator Complaint Verification Queue</h3>
+            <h3 className="font-display text-base font-semibold text-white">5-Stage Administrator Complaint Workflow</h3>
           </div>
           <div className="space-y-3">
             {complaints.map((c) => (
@@ -285,9 +315,7 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                     <span className="text-slate-400">{new Date(c.created_at).toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] text-amber-200">
-                      {c.priority || "MEDIUM"}
-                    </span>
+                    <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] text-amber-200">{c.priority || "MEDIUM"}</span>
                     <ProvenanceBadge source={c.data_source} compact />
                     <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-white">{c.status}</span>
                   </div>
@@ -301,37 +329,39 @@ export const CitizenPortalView: React.FC<CitizenPortalViewProps> = ({
                   </p>
                 )}
                 {c.photo_url && (
-                  <img
-                    src={c.photo_url}
-                    alt="Citizen evidence"
-                    className="mt-2 max-h-36 rounded-xl border border-white/10 object-cover"
-                  />
+                  <img src={c.photo_url} alt="Citizen evidence" className="mt-2 max-h-36 rounded-xl border border-white/10 object-cover" />
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <input
-                    placeholder="Verification notes or dispatch team ID..."
+                    placeholder="Verification notes or dispatch details..."
                     value={adminNotes[c.id] || ""}
                     onChange={(e) => setAdminNotes((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                    className="min-w-64 flex-1 rounded-lg border border-white/15 bg-slate-950/80 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
+                    className="min-w-56 flex-1 rounded-lg border border-white/15 bg-slate-950/80 px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
                   />
                   <button
-                    onClick={() => onVerifyComplaint(c.id, "VERIFIED", adminNotes[c.id] || "Verified by campus inspector")}
-                    className="flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 font-semibold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
+                    onClick={() => onVerifyComplaint(c.id, "UNDER_VERIFICATION", adminNotes[c.id] || "Checking against telemetry")}
+                    className="rounded-lg bg-amber-500/20 px-2.5 py-1.5 font-semibold text-amber-200 ring-1 ring-amber-400/40"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Verify Report
+                    Under Verification
+                  </button>
+                  <button
+                    onClick={() => onVerifyComplaint(c.id, "ASSIGNED", adminNotes[c.id] || "Assigned to SVCE Facilities Team", "SVCE Rapid Response")}
+                    className="rounded-lg bg-purple-500/20 px-2.5 py-1.5 font-semibold text-purple-200 ring-1 ring-purple-400/40"
+                  >
+                    Assign Team
+                  </button>
+                  <button
+                    onClick={() => onVerifyComplaint(c.id, "IN_PROGRESS", adminNotes[c.id] || "Repair/collection underway")}
+                    className="rounded-lg bg-blue-500/20 px-2.5 py-1.5 font-semibold text-blue-200 ring-1 ring-blue-400/40"
+                  >
+                    In Progress
                   </button>
                   <button
                     onClick={() => onVerifyComplaint(c.id, "RESOLVED", adminNotes[c.id] || "Resolved & closed")}
-                    className="rounded-lg bg-cyan-500/20 px-3 py-1.5 font-semibold text-cyan-200 ring-1 ring-cyan-400/40 hover:bg-cyan-500/30"
+                    className="flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 font-semibold text-emerald-200 ring-1 ring-emerald-400/40"
                   >
-                    Mark Resolved
-                  </button>
-                  <button
-                    onClick={() => onVerifyComplaint(c.id, "REJECTED", adminNotes[c.id] || "Unable to substantiate")}
-                    className="rounded-lg bg-rose-500/20 px-3 py-1.5 font-semibold text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/30"
-                  >
-                    Reject
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Resolved
                   </button>
                 </div>
               </div>

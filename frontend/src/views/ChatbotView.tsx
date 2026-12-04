@@ -13,11 +13,13 @@ interface ChatTurn {
 
 const SAMPLE_QUESTIONS = [
   "What is the current simulated water level?",
-  "Which tank has a leakage warning?",
-  "Which dustbin needs collection?",
-  "Which campus area has the highest water consumption?",
-  "What are the latest campus alerts?",
-  "How can we reduce water wastage?",
+  "Which tank has the lowest water level?",
+  "Which area has the highest water consumption?",
+  "Which dustbins need collection?",
+  "How much rainwater can be harvested?",
+  "What are the latest alerts?",
+  "What happens if one tank becomes unavailable?",
+  "How can SVCE improve its sustainability score?",
 ];
 
 const AquaAssist3DOrb: React.FC<{ thinking: boolean }> = ({ thinking }) => {

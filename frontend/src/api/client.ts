@@ -116,10 +116,10 @@ export const api = {
       method: "POST",
       body: formData,
     }),
-  verifyComplaint: (id: number, status: string, verified_by: string, admin_notes: string) =>
+  verifyComplaint: (id: number, status: string, verified_by: string, admin_notes: string, assigned_team?: string) =>
     request<CitizenComplaint>(`/api/complaints/${id}/verify`, {
       method: "POST",
-      body: JSON.stringify({ status, verified_by, admin_notes }),
+      body: JSON.stringify({ status, verified_by, admin_notes, assigned_team }),
     }),
 
   getAnalytics: () => request<AnalyticsOverview>("/api/analytics/overview"),
@@ -127,6 +127,92 @@ export const api = {
     request<{ answer: string; confidence: number; citations: Array<{ source: string; label: string }> }>("/api/chat", {
       method: "POST",
       body: JSON.stringify({ question }),
+    }),
+
+  // Phase 2-7 Intelligence, Sustainability, Optimization, Champions & Auth
+  scanLeaks: () => request<Record<string, any>>("/api/leak-detective/scan"),
+  actOnLeakAlert: (alertId: number, action: "acknowledge" | "investigate" | "resolve", actor = "SVCE Admin") =>
+    request<Record<string, any>>(`/api/leak-detective/alerts/${alertId}/action`, {
+      method: "POST",
+      body: JSON.stringify({ action, actor }),
+    }),
+  simulateRainwater: (payload: {
+    rainfall_mm: number;
+    duration_hours: number;
+    roof_area_m2: number;
+    runoff_coefficient: number;
+    tank_capacity_liters: number;
+  }) =>
+    request<Record<string, any>>("/api/rainwater/simulate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  runScenario: (payload: Record<string, any>) =>
+    request<Record<string, any>>("/api/scenarios/run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  predictDemand: (payload: {
+    students_count: number;
+    expected_attendance_pct: number;
+    rainfall_mm: number;
+    tank_capacity_liters: number;
+    horizon_hours: number;
+  }) =>
+    request<Record<string, any>>("/api/demand/predict", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  classifyWasteImage: (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request<Record<string, any>>("/api/waste/classify", { method: "POST", body: fd });
+  },
+  correctWasteClassification: (logId: number, corrected_category: string) =>
+    request<Record<string, any>>(`/api/waste/classify/${logId}/correct`, {
+      method: "POST",
+      body: JSON.stringify({ corrected_category }),
+    }),
+  getWasteClassifications: () => request<Array<Record<string, any>>>("/api/waste/classifications"),
+  optimizeWasteRoutes: (num_vehicles: number, min_fill_pct = 50) =>
+    request<Record<string, any>>("/api/waste/optimize-route", {
+      method: "POST",
+      body: JSON.stringify({ num_vehicles, min_fill_pct }),
+    }),
+  getEmergencyIncidents: () => request<Record<string, any>>("/api/emergency/incidents"),
+  getSustainabilityBreakdown: () => request<Record<string, any>>("/api/sustainability/breakdown"),
+  calculateFinancials: (payload: {
+    water_cost_per_1000l_inr: number;
+    collection_cost_per_trip_inr: number;
+    trips_per_week: number;
+    proposed_upgrade_cost_inr: number;
+  }) =>
+    request<Record<string, any>>("/api/finance/calculate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getChampions: () => request<Record<string, any>>("/api/champions"),
+  awardChampion: (payload: {
+    usn: string;
+    student_name: string;
+    department: string;
+    activity_type: string;
+    points: number;
+  }) =>
+    request<Record<string, any>>("/api/champions/award", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getCampuses: () => request<Array<Record<string, any>>>("/api/campuses"),
+  registerCampus: (payload: Record<string, any>) =>
+    request<Record<string, any>>("/api/campuses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  login: (email: string, password: string) =>
+    request<{ access_token: string; token_type: string; user: Record<string, any> }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
     }),
 };
 

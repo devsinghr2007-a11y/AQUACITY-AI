@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from database.models import (
     Alert,
+    CampusProfile,
     CitizenComplaint,
+    GreenChampion,
     Prediction,
     TelemetryRecord,
     WasteBin,
@@ -301,6 +303,92 @@ def seed_database(db: Session, force: bool = False) -> dict:
             ),
         ]
     )
+
+    db.commit()
+
+    # Seed Campus Profiles (SVCE Bengaluru default + regional benchmark campus)
+    if db.query(CampusProfile).count() == 0:
+        db.add_all(
+            [
+                CampusProfile(
+                    id="SVCE-BLR",
+                    name="Sri Venkateshwara College of Engineering (SVCE)",
+                    city="Bengaluru, Karnataka",
+                    students_count=3450,
+                    roof_area_m2=5400.0,
+                    water_capacity_liters=170000.0,
+                    sustainability_score=76.8,
+                    is_default=True,
+                ),
+                CampusProfile(
+                    id="PARTNER-BLR-02",
+                    name="Vidyanagar Innovation Institute (Benchmark Campus)",
+                    city="Bengaluru North",
+                    students_count=2600,
+                    roof_area_m2=3900.0,
+                    water_capacity_liters=135000.0,
+                    sustainability_score=71.2,
+                    is_default=False,
+                ),
+            ]
+        )
+
+    # Seed Student Green Champions
+    if db.query(GreenChampion).count() == 0:
+        db.add_all(
+            [
+                GreenChampion(
+                    student_name="Aarav Mehta",
+                    usn="1VE23CS004",
+                    department="CSE",
+                    green_points=460,
+                    badges_json=json.dumps(["Leak Spotter", "Water Guardian", "Eco Leader"]),
+                    valid_reports_count=5,
+                    water_saved_liters=1850.0,
+                    waste_sorted_kg=42.0,
+                ),
+                GreenChampion(
+                    student_name="Priya Nair",
+                    usn="1VE23EC021",
+                    department="ECE",
+                    green_points=410,
+                    badges_json=json.dumps(["Zero-Waste Hero", "Segregation Star"]),
+                    valid_reports_count=4,
+                    water_saved_liters=920.0,
+                    waste_sorted_kg=64.0,
+                ),
+                GreenChampion(
+                    student_name="Rohan Kulkarni",
+                    usn="1VE22CV018",
+                    department="Civil",
+                    green_points=375,
+                    badges_json=json.dumps(["Rainwater Pioneer", "Pipe Auditor"]),
+                    valid_reports_count=4,
+                    water_saved_liters=2100.0,
+                    waste_sorted_kg=28.0,
+                ),
+                GreenChampion(
+                    student_name="Ananya Rao",
+                    usn="1VE23AI012",
+                    department="CSE (AI)",
+                    green_points=340,
+                    badges_json=json.dumps(["AI Eco Sentinel"]),
+                    valid_reports_count=3,
+                    water_saved_liters=780.0,
+                    waste_sorted_kg=39.0,
+                ),
+                GreenChampion(
+                    student_name="Karthik Shetty",
+                    usn="1VE23IS033",
+                    department="ISE",
+                    green_points=295,
+                    badges_json=json.dumps(["Campus Steward"]),
+                    valid_reports_count=3,
+                    water_saved_liters=640.0,
+                    waste_sorted_kg=31.0,
+                ),
+            ]
+        )
 
     db.commit()
     return {"seeded": True, "tanks": len(tanks_data), "bins": len(bins_data)}

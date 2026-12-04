@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import type { WasteBin, WaterTank } from "../../types/aquacity";
 import {
+  createAcademicFacadeTexture,
+  createBasketballCourtTexture,
   createClockTexture,
+  createPlazaPaverTexture,
   createSolarPanelTexture,
   createTiledCladdingTexture,
   createWaterGaugeTexture,
@@ -15,6 +18,7 @@ export interface CampusBuildingMeta {
   verification: "PHOTO_VERIFIED" | "ILLUSTRATIVE_ELEMENT";
   description: string;
   waterZone: string;
+  focusCenter: [number, number, number];
 }
 
 export interface TankVisualHandle {
@@ -22,7 +26,12 @@ export interface TankVisualHandle {
   surface: THREE.Mesh;
   mat: THREE.MeshStandardMaterial;
   ring: THREE.Mesh;
+  alertBeacon: THREE.Mesh;
   leakParticles: THREE.Mesh[];
+  pipes: THREE.Mesh[];
+  pipeMat: THREE.MeshPhysicalMaterial;
+  pipeLeakDrops: THREE.Mesh[];
+  pipeLeakPos: THREE.Vector3;
   baseY: number;
   maxWaterH: number;
   radius: number;
@@ -32,6 +41,7 @@ export interface BinVisualHandle {
   fillMesh: THREE.Mesh;
   mat: THREE.MeshStandardMaterial;
   beacon: THREE.Mesh;
+  alertHalo: THREE.Mesh;
   lid: THREE.Mesh;
   maxFillH: number;
   baseLidY: number;
@@ -48,7 +58,14 @@ export interface CampusBuildResult {
   clickableMeshes: THREE.Object3D[];
   tankVisuals: Record<string, TankVisualHandle>;
   binVisuals: Record<string, BinVisualHandle>;
+  buildingsGroup: THREE.Group;
+  waterGroup: THREE.Group;
   pipelineGroup: THREE.Group;
+  wasteGroup: THREE.Group;
+  alertsGroup: THREE.Group;
+  rainGroup: THREE.Group;
+  rainDrops: Array<{ mesh: THREE.Mesh; speed: number; x: number; z: number }>;
+  sustainabilityGroup: THREE.Group;
   pipeParticles: PipeParticle[];
   routeGroup: THREE.Group;
   truckGroup: THREE.Group;
@@ -110,6 +127,17 @@ function tagBuilding(meshes: THREE.Object3D[], meta: CampusBuildingMeta, clickab
   });
 }
 
+function addExteriorStaircase(parent: THREE.Group, x: number, z: number, height: number, wallMat: THREE.Material): void {
+  const tower = makeBox(1.8, height + 0.5, 2.2, wallMat, x, (height + 0.5) / 2, z);
+  parent.add(tower);
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+  const steps = 6;
+  for (let i = 0; i < steps; i++) {
+    const sy = 0.25 + (i / steps) * (height - 0.5);
+    parent.add(makeBox(1.5, 0.14, 0.35, stepMat, x, sy, z + 1.15 - (i % 2) * 0.12, false));
+  }
+}
+
 function addPalmTree(parent: THREE.Group, x: number, z: number, height = 5.4, leanX = 0.2): void {
   const grp = new THREE.Group();
   grp.position.set(x, 0, z);
@@ -132,15 +160,11 @@ function addPalmTree(parent: THREE.Group, x: number, z: number, height = 5.4, le
     roughness: 0.7,
     side: THREE.DoubleSide,
   });
-  const topX = leanX;
-  const topY = height;
-  const frondCount = 9;
-  for (let i = 0; i < frondCount; i++) {
-    const angle = (i / frondCount) * Math.PI * 2;
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2;
     const frondPivot = new THREE.Group();
-    frondPivot.position.set(topX, topY, 0);
+    frondPivot.position.set(leanX, height, 0);
     frondPivot.rotation.y = angle;
-
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.3, 5), crownMat);
     blade.rotation.z = -Math.PI / 2.6;
     blade.position.set(1.0, -0.15, 0);
@@ -209,9 +233,8 @@ function addSolarArrayRow(
   const panelGroup = new THREE.Group();
   panelGroup.position.set(x, y, z);
 
-  const standLeft = makeBox(0.14, 0.45, width * 0.6, frameMat, -length * 0.35, 0.2, 0, false);
-  const standRight = makeBox(0.14, 0.45, width * 0.6, frameMat, length * 0.35, 0.2, 0, false);
-  panelGroup.add(standLeft, standRight);
+  panelGroup.add(makeBox(0.14, 0.45, width * 0.6, frameMat, -length * 0.35, 0.2, 0, false));
+  panelGroup.add(makeBox(0.14, 0.45, width * 0.6, frameMat, length * 0.35, 0.2, 0, false));
 
   const panel = new THREE.Mesh(new THREE.BoxGeometry(length, 0.08, width), panelMat);
   panel.position.y = 0.44;
@@ -279,9 +302,8 @@ function addSignCanvas(text: string, bgHex: string, fgHex: string): THREE.Canvas
 }
 
 /**
- * Builds the 3D SVCE Bengaluru Digital Twin combining photo-verified landmarks
- * with clearly marked illustrative campus zones, overhead & underground water tanks,
- * transparent flow pipelines, smart categorized dustbins, and suggested EV routes.
+ * Builds the detailed 3D SVCE Bengaluru Campus Digital Twin with separate toggleable
+ * infrastructure layers (Buildings, Water, Pipelines, Waste, Emergency Alerts, Rain, Sustainability).
  */
 export function buildCampusDigitalTwinScene(
   scene: THREE.Scene,
@@ -297,10 +319,27 @@ export function buildCampusDigitalTwinScene(
   const pyramidLowerTex = createTiledCladdingTexture("#e2e8f0", "#94a3b8", 10, 5);
   const pyramidUpperTex = createTiledCladdingTexture("#0369a1", "#0c4a6e", 8, 5);
   const hallRoofTex = createTiledCladdingTexture("#cbd5e1", "#64748b", 12, 10);
+  const academicFacadeTex = createAcademicFacadeTexture(6);
+  const shortFacadeTex = createAcademicFacadeTexture(3);
+  const plazaTex = createPlazaPaverTexture();
+  const courtTex = createBasketballCourtTexture();
   const gaugeTex = createWaterGaugeTexture();
   const gateSignTex = addSignCanvas("SVCE BENGALURU · VIDYANAGAR", "#0c4a6e", "#f8fafc");
   const porticoCrestTex = addSignCanvas("SRI VENKATESHWARA COLLEGE OF ENG.", "#7dc4ee", "#0c4a6e");
-  disposables.push(clockTex, solarTex, pyramidLowerTex, pyramidUpperTex, hallRoofTex, gaugeTex, gateSignTex, porticoCrestTex);
+  disposables.push(
+    clockTex,
+    solarTex,
+    pyramidLowerTex,
+    pyramidUpperTex,
+    hallRoofTex,
+    academicFacadeTex,
+    shortFacadeTex,
+    plazaTex,
+    courtTex,
+    gaugeTex,
+    gateSignTex,
+    porticoCrestTex
+  );
 
   // Lighting
   const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
@@ -312,20 +351,20 @@ export function buildCampusDigitalTwinScene(
   sunLight.shadow.mapSize.width = 2048;
   sunLight.shadow.mapSize.height = 2048;
   sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 115;
-  sunLight.shadow.camera.left = -42;
-  sunLight.shadow.camera.right = 42;
-  sunLight.shadow.camera.top = 38;
-  sunLight.shadow.camera.bottom = -38;
+  sunLight.shadow.camera.far = 125;
+  sunLight.shadow.camera.left = -46;
+  sunLight.shadow.camera.right = 46;
+  sunLight.shadow.camera.top = 42;
+  sunLight.shadow.camera.bottom = -42;
   scene.add(sunLight);
 
   const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.75);
   fillLight.position.set(28, 18, -24);
   scene.add(fillLight);
 
-  // Campus Ground & Lawn
+  // Ground & Grid
   const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(130, 130),
+    new THREE.PlaneGeometry(145, 145),
     new THREE.MeshStandardMaterial({ color: 0x5c913b, roughness: 0.92, metalness: 0.05 })
   );
   groundMesh.rotation.x = -Math.PI / 2;
@@ -333,34 +372,48 @@ export function buildCampusDigitalTwinScene(
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
 
-  const gridHelper = new THREE.GridHelper(90, 45, 0x0ea5e9, 0x1e293b);
+  const gridHelper = new THREE.GridHelper(96, 48, 0x0ea5e9, 0x1e293b);
   gridHelper.position.y = -0.02;
   gridHelper.visible = false;
   scene.add(gridHelper);
 
-  const campusGroup = new THREE.Group();
-  scene.add(campusGroup);
+  // Organized Layer Groups
+  const buildingsGroup = new THREE.Group();
+  const waterGroup = new THREE.Group();
+  const pipelineGroup = new THREE.Group();
+  const wasteGroup = new THREE.Group();
+  const alertsGroup = new THREE.Group();
+  const rainGroup = new THREE.Group();
+  const sustainabilityGroup = new THREE.Group();
+  scene.add(
+    buildingsGroup,
+    waterGroup,
+    pipelineGroup,
+    wasteGroup,
+    alertsGroup,
+    rainGroup,
+    sustainabilityGroup
+  );
 
-  // Paved Courtyard Plaza
-  const plazaMat = new THREE.MeshStandardMaterial({ color: 0xd8c7b2, roughness: 0.88 });
-  campusGroup.add(makeBox(32, 0.12, 24, plazaMat, -9, 0.02, 2.5, false));
+  // Paved Courtyard Plaza & Lawns
+  const plazaMat = new THREE.MeshStandardMaterial({ map: plazaTex, roughness: 0.88 });
+  buildingsGroup.add(makeBox(32, 0.12, 24, plazaMat, -9, 0.02, 2.5, false));
 
-  // Green courtyard lawns
   const lawnMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.9 });
-  campusGroup.add(makeBox(12, 0.16, 13, lawnMat, -10.5, 0.05, -2.5, false));
-  campusGroup.add(makeBox(14, 0.16, 6, lawnMat, -3, 0.05, 12.5, false));
+  buildingsGroup.add(makeBox(12, 0.16, 13, lawnMat, -10.5, 0.05, -2.5, false));
+  buildingsGroup.add(makeBox(14, 0.16, 6, lawnMat, -3, 0.05, 12.5, false));
 
   // Internal Campus Road Loop
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
   const roadStripeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
   const addRoadSegment = (x: number, z: number, w: number, d: number, horiz: boolean) => {
-    campusGroup.add(makeBox(w, 0.08, d, roadMat, x, 0.01, z, false));
+    buildingsGroup.add(makeBox(w, 0.08, d, roadMat, x, 0.01, z, false));
     const s = new THREE.Mesh(
       new THREE.BoxGeometry(horiz ? w - 1.5 : 0.16, 0.09, horiz ? 0.16 : d - 1.5),
       roadStripeMat
     );
     s.position.set(x, 0.02, z);
-    campusGroup.add(s);
+    buildingsGroup.add(s);
   };
   addRoadSegment(1, -22, 62, 2.8, true);
   addRoadSegment(1, 20.5, 62, 2.8, true);
@@ -368,7 +421,7 @@ export function buildCampusDigitalTwinScene(
   addRoadSegment(31, -0.75, 2.8, 45.3, false);
 
   // =========================================================================
-  // 1. PHOTO-VERIFIED: SEMI-CIRCULAR STEPPED AMPHITHEATRE & STUDENT PLAZA
+  // 1. PHOTO-VERIFIED: SEMI-CIRCULAR STEPPED AMPHITHEATRE
   // =========================================================================
   const amphiGroup = new THREE.Group();
   amphiGroup.position.set(-20.5, 0.04, 3.0);
@@ -410,12 +463,13 @@ export function buildCampusDigitalTwinScene(
       category: "Student Activity Area",
       verification: "PHOTO_VERIFIED",
       description:
-        "Stepped semi-circular turf-and-concrete amphitheatre seen on the left courtyard of the SVCE aerial photo. Served by TANK-04 booster and BIN-03 wet waste hub.",
+        "Stepped semi-circular turf-and-concrete amphitheatre seen on the left courtyard of the SVCE aerial photo. Served by TANK-04 underground sump and BIN-03 wet waste hub.",
       waterZone: "Amphitheatre & Central Courtyard",
+      focusCenter: [-15, 2, 3],
     },
     clickableMeshes
   );
-  campusGroup.add(amphiGroup);
+  buildingsGroup.add(amphiGroup);
 
   // =========================================================================
   // 2. PHOTO-VERIFIED: SVCE PYRAMID CLOCK-TOWER & MAIN AUDITORIUM BLOCK
@@ -424,26 +478,34 @@ export function buildCampusDigitalTwinScene(
   pyramidBuilding.position.set(6.5, 0, 0);
 
   const facadeBlueMat = new THREE.MeshStandardMaterial({ color: 0x7dc4ee, roughness: 0.65 });
+  const facadeWindowMat = new THREE.MeshStandardMaterial({ map: shortFacadeTex, roughness: 0.6 });
+  const academicWallMat = new THREE.MeshStandardMaterial({ map: academicFacadeTex, roughness: 0.6 });
   const facadeTrimMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.55 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.8 });
   const canopyRedMat = new THREE.MeshStandardMaterial({ color: 0x9f3a38, roughness: 0.65 });
 
-  const coreBlock = makeBox(9.2, 5.2, 9.2, facadeBlueMat, 0, 2.6, 0);
+  // Multi-part core with textured side walls, entrance plinth, doors, columns, cornice
+  const coreBlock = makeBox(9.2, 5.2, 9.2, facadeWindowMat, 0, 2.6, 0);
+  const plinth = makeBox(11.4, 0.32, 9.8, concreteStepMat, -0.8, 0.16, 0);
   const leftPilaster = makeBox(1.3, 5.7, 1.3, facadeBlueMat, -4.7, 2.85, -3.5);
   const rightPilaster = makeBox(1.3, 5.7, 1.3, facadeBlueMat, -4.7, 2.85, 3.5);
   const centerClockWall = makeBox(0.9, 6.2, 5.6, facadeBlueMat, -4.55, 3.1, 0);
   const porticoGlass = makeBox(0.35, 3.4, 4.8, glassMat, -4.45, 1.7, 0);
+  const doubleDoors = makeBox(0.45, 2.1, 1.9, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5 }), -4.48, 1.05, 0);
   const porticoCanopy = makeBox(1.6, 0.25, 5.4, canopyRedMat, -5.2, 2.2, 0);
   const topCornice = makeBox(1.2, 0.35, 6.1, facadeTrimMat, -4.65, 6.15, 0);
   const sideCorniceL = makeBox(1.5, 0.35, 1.7, facadeTrimMat, -4.7, 5.7, -3.5);
   const sideCorniceR = makeBox(1.5, 0.35, 1.7, facadeTrimMat, -4.7, 5.7, 3.5);
+
   pyramidBuilding.add(
     coreBlock,
+    plinth,
     leftPilaster,
     rightPilaster,
     centerClockWall,
     porticoGlass,
+    doubleDoors,
     porticoCanopy,
     topCornice,
     sideCorniceL,
@@ -466,11 +528,11 @@ export function buildCampusDigitalTwinScene(
   porticoCrest.position.set(-5.03, 5.45, 0);
   pyramidBuilding.add(porticoCrest);
 
-  // Connecting L-wing corridor joining Left Academic Wing to Pyramid Block (as seen in photo)
-  const connectorWing = makeBox(6.5, 4.4, 7.2, facadeBlueMat, -3.5, 2.2, -9.2);
+  // Connecting L-wing corridor + staircase
+  const connectorWing = makeBox(6.5, 4.4, 7.2, facadeWindowMat, -3.5, 2.2, -9.2);
   const connectorTrim = makeBox(6.6, 0.32, 7.4, facadeTrimMat, -3.5, 4.5, -9.2);
-  campusGroup.add(connectorWing, connectorTrim);
-  addSolarArrayRow(campusGroup, solarTex, -3.5, 4.7, -9.2, 5.4, 3.2, 0.28);
+  buildingsGroup.add(connectorWing, connectorTrim);
+  addSolarArrayRow(buildingsGroup, solarTex, -3.5, 4.7, -9.2, 5.4, 3.2, 0.28);
 
   const drum = makeBox(7.8, 1.1, 7.8, whiteMat, 0, 5.75, 0);
   pyramidBuilding.add(drum);
@@ -502,30 +564,32 @@ export function buildCampusDigitalTwinScene(
       category: "Main Block & Auditorium",
       verification: "PHOTO_VERIFIED",
       description:
-        "Iconic SVCE Bengaluru Pyramid Clock-Tower housing the Main Entrance Portico, Reception Area, Foundation Office, and Auditorium from the official Virtual Tour. Supplied by rooftop TANK-02.",
+        "Iconic SVCE Bengaluru Pyramid Clock-Tower housing Main Entrance Portico, Reception Area, Foundation Office, and Auditorium. Supplied by rooftop TANK-02.",
       waterZone: "Main Pyramid & Auditorium Block",
+      focusCenter: [6.5, 4, 0],
     },
     clickableMeshes
   );
-  campusGroup.add(pyramidBuilding);
+  buildingsGroup.add(pyramidBuilding);
 
   // =========================================================================
-  // 3. PHOTO-VERIFIED: LEFT 2-STORY ACADEMIC WING (CLASSROOMS & LABS)
+  // 3. PHOTO-VERIFIED: LEFT 2-STORY ACADEMIC WING (BALCONIES, STAIRS & SOLAR)
   // =========================================================================
   const leftWing = new THREE.Group();
   leftWing.position.set(-12.5, 0, -14.0);
-  const leftMain = makeBox(27, 4.8, 5.2, facadeBlueMat, 0, 2.4, 0);
-  const leftBalcony = makeBox(27, 0.25, 1.2, whiteMat, 0, 2.4, 2.8);
-  const leftTrim = makeBox(27, 0.35, 1.4, facadeTrimMat, 0, 4.75, 2.8);
-  leftWing.add(leftMain, leftBalcony, leftTrim);
+  const leftMain = makeBox(27, 4.8, 5.2, academicWallMat, 0, 2.4, 0);
+  const leftBalconyGround = makeBox(27, 0.18, 1.35, whiteMat, 0, 0.12, 2.95, false);
+  const leftBalcony1 = makeBox(27, 0.25, 1.35, whiteMat, 0, 2.4, 2.95);
+  const leftRail1 = makeBox(27, 0.35, 0.1, whiteMat, 0, 2.85, 3.55, false);
+  const leftTrim = makeBox(27, 0.35, 1.5, facadeTrimMat, 0, 4.75, 2.9);
+  leftWing.add(leftMain, leftBalconyGround, leftBalcony1, leftRail1, leftTrim);
   for (let px = -12; px <= 12; px += 3) {
-    leftWing.add(makeBox(0.32, 4.8, 0.32, whiteMat, px, 2.4, 3.2));
+    leftWing.add(makeBox(0.32, 4.8, 0.32, whiteMat, px, 2.4, 3.4));
   }
-  leftWing.add(makeBox(25.6, 1.3, 0.2, glassMat, 0, 1.3, 2.55, false));
-  leftWing.add(makeBox(25.6, 1.3, 0.2, glassMat, 0, 3.6, 2.55, false));
-
+  addExteriorStaircase(leftWing, -14.3, 0.5, 4.8, facadeBlueMat);
   addSolarArrayRow(leftWing, solarTex, -7.2, 4.85, -0.5, 11.5, 2.4, 0.28);
   addSolarArrayRow(leftWing, solarTex, 7.6, 4.85, -0.5, 9.2, 2.4, 0.28);
+
   tagBuilding(
     [leftMain],
     {
@@ -535,22 +599,23 @@ export function buildCampusDigitalTwinScene(
       category: "Academic Departments & Labs",
       verification: "PHOTO_VERIFIED",
       description:
-        "Two-story open-corridor academic wing housing CSE, ISE, ECE, and Basic Science laboratories from the SVCE Virtual Tour, topped with solar arrays and overhead reservoir TANK-01.",
+        "Two-story open-corridor academic wing with balcony walkways, exterior staircase core, solar arrays, and overhead tank TANK-01.",
       waterZone: "North Academic Block",
+      focusCenter: [-12.5, 3, -14],
     },
     clickableMeshes
   );
-  campusGroup.add(leftWing);
+  buildingsGroup.add(leftWing);
 
   // =========================================================================
-  // 4. CENTER-REAR ACADEMIC BLOCK & RIGHT-REAR LIBRARY / RESOURCE HALL
+  // 4. CENTER-REAR BLOCK & RIGHT-REAR LIBRARY / RESOURCE HALL
   // =========================================================================
-  const rearBlock = makeBox(15, 4.0, 5.5, whiteMat, 4.5, 2.0, -17.5);
-  campusGroup.add(rearBlock);
-  const rearArch = addCurvedMintRoof(campusGroup, 4.5, 4.0, -17.5, 12.5, 2.3);
-  addSolarArrayRow(campusGroup, solarTex, 4.5, 4.05, -14.2, 11.5, 1.8, 0.26);
-  addRooftopSintexTank(campusGroup, 1.5, 4.0, -19.2, 0x1e293b);
-  addRooftopSintexTank(campusGroup, 2.6, 4.0, -19.2, 0x1e293b);
+  const rearBlock = makeBox(15, 4.0, 5.5, facadeWindowMat, 4.5, 2.0, -17.5);
+  buildingsGroup.add(rearBlock);
+  const rearArch = addCurvedMintRoof(buildingsGroup, 4.5, 4.0, -17.5, 12.5, 2.3);
+  addSolarArrayRow(buildingsGroup, solarTex, 4.5, 4.05, -14.2, 11.5, 1.8, 0.26);
+  addRooftopSintexTank(buildingsGroup, 1.5, 4.0, -19.2, 0x1e293b);
+  addRooftopSintexTank(buildingsGroup, 2.6, 4.0, -19.2, 0x1e293b);
   tagBuilding(
     [rearBlock, rearArch],
     {
@@ -560,18 +625,18 @@ export function buildCampusDigitalTwinScene(
       category: "Classrooms & Laboratories",
       verification: "PHOTO_VERIFIED",
       description:
-        "Curved mint-green barrel-vault academic building with rooftop water tanks and solar arrays visible behind the main block.",
+        "Curved mint-green barrel-vault academic building with rooftop Sintex tanks and solar arrays visible behind the main block.",
       waterZone: "North Academic Block",
+      focusCenter: [4.5, 3, -17.5],
     },
     clickableMeshes
   );
 
-  // Right-Rear gridded flat hall -> Central Library & Digital Resource Wing
   const rearHallRoofMat = new THREE.MeshStandardMaterial({ map: hallRoofTex, roughness: 0.65 });
-  const libraryBody = makeBox(13.5, 3.8, 11.5, whiteMat, 18.0, 1.9, -5.0);
+  const libraryBody = makeBox(13.5, 3.8, 11.5, facadeWindowMat, 18.0, 1.9, -5.0);
   const libraryRoof = makeBox(13.6, 0.22, 11.6, rearHallRoofMat, 18.0, 3.9, -5.0, false);
-  campusGroup.add(libraryBody, libraryRoof);
-  addRooftopSintexTank(campusGroup, 13.8, 4.0, -9.2, 0xeab308);
+  buildingsGroup.add(libraryBody, libraryRoof);
+  addRooftopSintexTank(buildingsGroup, 13.8, 4.0, -9.2, 0xeab308);
   tagBuilding(
     [libraryBody, libraryRoof],
     {
@@ -581,8 +646,9 @@ export function buildCampusDigitalTwinScene(
       category: "Library & Study Hall",
       verification: "ILLUSTRATIVE_ELEMENT",
       description:
-        "Large gridded-roof hall structure verified in the rear-right of the SVCE aerial photo; designated illustratively as the Central Library & Digital Resource Hall.",
+        "Large gridded-roof hall verified in the rear-right of the SVCE aerial photo; designated illustratively as the Central Library & Digital Resource Hall.",
       waterZone: "Main Pyramid & Auditorium Block",
+      focusCenter: [18, 3, -5],
     },
     clickableMeshes
   );
@@ -590,27 +656,28 @@ export function buildCampusDigitalTwinScene(
   // =========================================================================
   // 5. RIGHT SOLAR WING & HVAC TERRACE
   // =========================================================================
-  campusGroup.add(makeBox(7.2, 3.2, 5.2, whiteMat, 14.5, 1.6, 3.8));
+  buildingsGroup.add(makeBox(7.2, 3.2, 5.2, whiteMat, 14.5, 1.6, 3.8));
   const hvacMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 });
   for (let i = 0; i < 6; i++) {
-    campusGroup.add(makeBox(0.75, 0.85, 0.55, hvacMat, 11.8 + i * 1.0, 3.65, 2.6));
+    buildingsGroup.add(makeBox(0.75, 0.85, 0.55, hvacMat, 11.8 + i * 1.0, 3.65, 2.6));
     if (i < 4) {
-      campusGroup.add(makeBox(0.75, 0.85, 0.55, hvacMat, 12.3 + i * 1.0, 3.65, 4.6));
+      buildingsGroup.add(makeBox(0.75, 0.85, 0.55, hvacMat, 12.3 + i * 1.0, 3.65, 4.6));
     }
   }
 
   const rightWing = new THREE.Group();
   rightWing.position.set(19.5, 0, 10.5);
-  const rightMain = makeBox(17.5, 4.0, 5.8, facadeBlueMat, 0, 2.0, 0);
+  const rightMain = makeBox(17.5, 4.0, 5.8, shortFacadeTex ? new THREE.MeshStandardMaterial({ map: shortFacadeTex, roughness: 0.6 }) : facadeBlueMat, 0, 2.0, 0);
   const rightTrim = makeBox(17.7, 0.35, 6.2, facadeTrimMat, 0, 4.15, 0);
   rightWing.add(rightMain, rightTrim);
+  addExteriorStaircase(rightWing, 9.6, 0, 4.0, facadeBlueMat);
   addSolarArrayRow(rightWing, solarTex, -0.5, 4.3, -1.3, 15.0, 1.8, 0.32);
   addSolarArrayRow(rightWing, solarTex, -0.5, 4.3, 1.3, 15.0, 1.8, 0.32);
-  campusGroup.add(rightWing);
+  buildingsGroup.add(rightWing);
 
-  const rightRearBlock = makeBox(9.5, 3.4, 4.4, whiteMat, 22.8, 1.7, 4.2);
-  campusGroup.add(rightRearBlock);
-  addCurvedMintRoof(campusGroup, 22.8, 3.4, 4.2, 9.0, 2.0);
+  const rightRearBlock = makeBox(9.5, 3.4, 4.4, facadeWindowMat, 22.8, 1.7, 4.2);
+  buildingsGroup.add(rightRearBlock);
+  addCurvedMintRoof(buildingsGroup, 22.8, 3.4, 4.2, 9.0, 2.0);
   tagBuilding(
     [rightMain, rightRearBlock],
     {
@@ -620,26 +687,22 @@ export function buildCampusDigitalTwinScene(
       category: "Departments, Labs & Seminar Hall",
       verification: "PHOTO_VERIFIED",
       description:
-        "East campus wing featuring CSE(AI), CSE(DS), Civil Engg Labs, Smart Classrooms & Seminar Hall from the SVCE Virtual Tour, lined with solar rows and rainwater tank TANK-03.",
+        "East campus wing featuring CSE(AI), CSE(DS), Civil Labs, Smart Classrooms & Seminar Hall, lined with solar arrays and rainwater tank TANK-03.",
       waterZone: "East Labs & Canteen Zone",
+      focusCenter: [19.5, 3, 10.5],
     },
     clickableMeshes
   );
 
   // =========================================================================
-  // 6. ILLUSTRATIVE PERIMETER FACILITIES FROM OFFICIAL SVCE VIRTUAL TOUR:
-  //    ENTRANCE GATE, CANTEEN/CAFETERIA, PARKING, HOSTELS & SPORTS COMPLEX
+  // 6. ILLUSTRATIVE PERIMETER FACILITIES (GATE, CAFETERIA, PARKING, HOSTELS, SPORTS)
   // =========================================================================
-  // SVCE Main Entrance Gate (South Avenue)
   const gateGroup = new THREE.Group();
   gateGroup.position.set(-10.0, 0, 21.0);
   const gatePillarL = makeBox(0.95, 3.8, 0.95, facadeBlueMat, -3.4, 1.9, 0);
   const gatePillarR = makeBox(0.95, 3.8, 0.95, facadeBlueMat, 3.4, 1.9, 0);
   const gateArch = makeBox(8.2, 1.0, 1.1, facadeTrimMat, 0, 4.0, 0);
-  const gateSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.6, 0.85),
-    new THREE.MeshBasicMaterial({ map: gateSignTex })
-  );
+  const gateSign = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.85), new THREE.MeshBasicMaterial({ map: gateSignTex }));
   gateSign.position.set(0, 4.0, 0.57);
   const securityBooth = makeBox(1.8, 2.2, 1.8, whiteMat, -5.0, 1.1, 0);
   gateGroup.add(gatePillarL, gatePillarR, gateArch, gateSign, securityBooth);
@@ -651,15 +714,14 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Main Gate & Entrance (Virtual Tour)",
       category: "Main Gate & Reception",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "SVCE Main Gate & security entry from the official SVCE Virtual Tour (illustrative placement on southern avenue).",
+      description: "SVCE Main Gate & security entry from the official SVCE Virtual Tour (illustrative placement on southern avenue).",
       waterZone: "West Campus Entrance & Parking",
+      focusCenter: [-10, 2, 21],
     },
     clickableMeshes
   );
-  campusGroup.add(gateGroup);
+  buildingsGroup.add(gateGroup);
 
-  // Student Cafeteria Pavilion (East Promenade)
   const canteenGroup = new THREE.Group();
   canteenGroup.position.set(14.5, 0, 16.5);
   const canteenBase = makeBox(6.8, 2.5, 4.0, whiteMat, 0, 1.25, 0);
@@ -674,15 +736,14 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Cafeteria & Student Dining (Virtual Tour)",
       category: "Cafeteria & Canteen",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "Student Cafeteria featured in the SVCE Virtual Tour Facilities menu (illustrative placement beside east solar wing & wet waste hub).",
+      description: "Student Cafeteria featured in the SVCE Virtual Tour Facilities menu (illustrative placement beside east solar wing).",
       waterZone: "East Labs & Canteen Zone",
+      focusCenter: [14.5, 2, 16.5],
     },
     clickableMeshes
   );
-  campusGroup.add(canteenGroup);
+  buildingsGroup.add(canteenGroup);
 
-  // Campus Parking Area (South-West Bays)
   const parkingGroup = new THREE.Group();
   parkingGroup.position.set(-22.5, 0.03, 17.5);
   const parkingPad = makeBox(11.0, 0.1, 4.2, roadMat, 0, 0.04, 0, false);
@@ -703,21 +764,22 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Campus Parking Bay (Illustrative)",
       category: "Parking Area",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "Illustrative student and faculty EV/vehicle parking bay beside the main access avenue.",
+      description: "Illustrative student and faculty EV/vehicle parking bay beside the main access avenue.",
       waterZone: "West Campus Entrance & Parking",
+      focusCenter: [-22.5, 1, 17.5],
     },
     clickableMeshes
   );
-  campusGroup.add(parkingGroup);
+  buildingsGroup.add(parkingGroup);
 
-  // Boys Hostel & Girls Hostel Blocks (North-East / North-West Campus Perimeter — Virtual Tour Facilities)
-  const hostelMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.7 });
-  const boysHostel = makeBox(11.5, 6.2, 5.4, hostelMat, 22.0, 3.1, -27.5);
+  // Boys Hostel & Girls Hostel
+  const hostelWallMat = new THREE.MeshStandardMaterial({ map: shortFacadeTex, roughness: 0.65 });
+  const boysHostel = makeBox(11.5, 6.2, 5.4, hostelWallMat, 22.0, 3.1, -27.5);
   const boysHostelRoof = makeBox(11.8, 0.3, 5.7, facadeTrimMat, 22.0, 6.3, -27.5);
-  campusGroup.add(boysHostel, boysHostelRoof);
-  addRooftopSintexTank(campusGroup, 19.0, 6.45, -27.5, 0x0f172a);
-  addRooftopSintexTank(campusGroup, 20.5, 6.45, -27.5, 0x0f172a);
+  buildingsGroup.add(boysHostel, boysHostelRoof);
+  addExteriorStaircase(buildingsGroup, 28.6, -27.5, 6.2, facadeBlueMat);
+  addRooftopSintexTank(buildingsGroup, 19.0, 6.45, -27.5, 0x0f172a);
+  addRooftopSintexTank(buildingsGroup, 20.5, 6.45, -27.5, 0x0f172a);
   tagBuilding(
     [boysHostel, boysHostelRoof],
     {
@@ -726,18 +788,19 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Boys Hostel Block (Virtual Tour)",
       category: "Student Residential Hostel",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "Boys Hostel facility from the SVCE Virtual Tour (illustrative placement on north-east perimeter with rooftop water storage tanks).",
+      description: "Boys Hostel facility from the SVCE Virtual Tour (illustrative placement on north-east perimeter with rooftop water storage).",
       waterZone: "North Academic Block",
+      focusCenter: [22, 4, -27.5],
     },
     clickableMeshes
   );
 
-  const girlsHostel = makeBox(11.5, 6.2, 5.4, hostelMat, -18.0, 3.1, -27.5);
+  const girlsHostel = makeBox(11.5, 6.2, 5.4, hostelWallMat, -18.0, 3.1, -27.5);
   const girlsHostelRoof = makeBox(11.8, 0.3, 5.7, facadeTrimMat, -18.0, 6.3, -27.5);
-  campusGroup.add(girlsHostel, girlsHostelRoof);
-  addRooftopSintexTank(campusGroup, -21.0, 6.45, -27.5, 0x0f172a);
-  addRooftopSintexTank(campusGroup, -19.5, 6.45, -27.5, 0x0f172a);
+  buildingsGroup.add(girlsHostel, girlsHostelRoof);
+  addExteriorStaircase(buildingsGroup, -24.6, -27.5, 6.2, facadeBlueMat);
+  addRooftopSintexTank(buildingsGroup, -21.0, 6.45, -27.5, 0x0f172a);
+  addRooftopSintexTank(buildingsGroup, -19.5, 6.45, -27.5, 0x0f172a);
   tagBuilding(
     [girlsHostel, girlsHostelRoof],
     {
@@ -746,19 +809,24 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Girls Hostel Block (Virtual Tour)",
       category: "Student Residential Hostel",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "Girls Hostel facility from the SVCE Virtual Tour (illustrative placement on north-west perimeter with rooftop water storage tanks).",
+      description: "Girls Hostel facility from the SVCE Virtual Tour (illustrative placement on north-west perimeter with rooftop water storage).",
       waterZone: "North Academic Block",
+      focusCenter: [-18, 4, -27.5],
     },
     clickableMeshes
   );
 
-  // Sports Complex: Cricket / Football Ground + Basketball & Tennis Courts (East Perimeter — Virtual Tour Sports)
+  // Sports Complex (Cricket + Painted Basketball Court with Hoops)
   const sportsTurf = makeBox(16.0, 0.08, 18.0, new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }), 42.0, 0.01, -4.0, false);
   const pitchStrip = makeBox(2.2, 0.09, 6.5, plazaMat, 42.0, 0.02, -4.0, false);
-  const basketballCourt = makeBox(11.0, 0.09, 7.0, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.8 }), 41.0, 0.02, 11.5, false);
-  const courtBorder = makeBox(11.4, 0.07, 7.4, new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 41.0, 0.01, 11.5, false);
-  campusGroup.add(sportsTurf, pitchStrip, courtBorder, basketballCourt);
+  const courtBorder = makeBox(11.4, 0.07, 7.4, whiteMat, 41.0, 0.01, 11.5, false);
+  const basketballCourt = makeBox(11.0, 0.09, 7.0, new THREE.MeshStandardMaterial({ map: courtTex, roughness: 0.75 }), 41.0, 0.02, 11.5, false);
+  // Basketball hoop poles
+  [35.8, 46.2].forEach((hx) => {
+    buildingsGroup.add(makeBox(0.16, 2.2, 0.16, whiteMat, hx, 1.1, 11.5));
+    buildingsGroup.add(makeBox(0.1, 0.8, 1.2, whiteMat, hx + (hx < 40 ? 0.25 : -0.25), 2.1, 11.5));
+  });
+  buildingsGroup.add(sportsTurf, pitchStrip, courtBorder, basketballCourt);
   tagBuilding(
     [sportsTurf, basketballCourt],
     {
@@ -767,34 +835,34 @@ export function buildCampusDigitalTwinScene(
       name: "SVCE Sports Complex (Cricket, Football & Basketball)",
       category: "Sports & Athletics",
       verification: "ILLUSTRATIVE_ELEMENT",
-      description:
-        "Outdoor Cricket, Football, Tennis & Basketball complex featured in the SVCE Virtual Tour Sports section (illustrative east campus grounds).",
+      description: "Outdoor Cricket, Football & Basketball complex featured in the SVCE Virtual Tour Sports section (illustrative east grounds).",
       waterZone: "East Labs & Canteen Zone",
+      focusCenter: [41, 2, 4],
     },
     clickableMeshes
   );
 
   // =========================================================================
-  // 7. PALM TREES & SHADE CANOPY TREES (Photo-Verified)
+  // 7. PALM TREES & SHADE CANOPY TREES
   // =========================================================================
   [
     [-8.5, -1.2, 5.6],
     [-8.2, 1.4, 5.8],
     [-7.8, 4.0, 5.4],
     [-7.4, 6.6, 5.5],
-  ].forEach(([px, pz, h]) => addPalmTree(campusGroup, px, pz, h, -0.25));
+  ].forEach(([px, pz, h]) => addPalmTree(buildingsGroup, px, pz, h, -0.25));
 
-  addPalmTree(campusGroup, 0.4, 5.5, 5.5, 0.15);
-  addPalmTree(campusGroup, 1.4, 7.2, 5.1, -0.15);
+  addPalmTree(buildingsGroup, 0.4, 5.5, 5.5, 0.15);
+  addPalmTree(buildingsGroup, 1.4, 7.2, 5.1, -0.15);
 
   [-21, -16, -11, -6, -1].forEach((px, idx) => {
-    addPalmTree(campusGroup, px, -10.2, 4.9 + (idx % 2) * 0.5, 0.15);
+    addPalmTree(buildingsGroup, px, -10.2, 4.9 + (idx % 2) * 0.5, 0.15);
   });
 
-  addPalmTree(campusGroup, -4.5, 11.5, 4.8, 0.2);
-  addPalmTree(campusGroup, 1.0, 12.2, 4.9, -0.2);
-  addPalmTree(campusGroup, 8.5, 11.2, 5.0, 0.2);
-  addPalmTree(campusGroup, 12.2, 12.4, 4.6, -0.15);
+  addPalmTree(buildingsGroup, -4.5, 11.5, 4.8, 0.2);
+  addPalmTree(buildingsGroup, 1.0, 12.2, 4.9, -0.2);
+  addPalmTree(buildingsGroup, 8.5, 11.2, 5.0, 0.2);
+  addPalmTree(buildingsGroup, 12.2, 12.4, 4.6, -0.15);
 
   [
     [-25.5, 11.5, 1.25],
@@ -805,10 +873,28 @@ export function buildCampusDigitalTwinScene(
     [-25.5, -8.0, 1.1],
     [25.5, -10.0, 1.05],
     [13.0, -18.5, 1.15],
-  ].forEach(([tx, tz, sc]) => addShadeTree(campusGroup, tx, tz, sc));
+  ].forEach(([tx, tz, sc]) => addShadeTree(buildingsGroup, tx, tz, sc));
 
   // =========================================================================
-  // 8. CENTRAL CAMPUS WATER FILTRATION & RAINWATER RECOVERY HUB
+  // 8. SUSTAINABILITY LAYER OVERLAY (SOLAR & RAINWATER HALOS)
+  // =========================================================================
+  [
+    [-12.5, 5.3, -14.0, 6.5],
+    [19.5, 4.7, 10.5, 5.5],
+    [25.5, 0.25, 11.5, 2.8],
+  ].forEach(([sx, sy, sz, rad]) => {
+    const ecoRing = new THREE.Mesh(
+      new THREE.TorusGeometry(rad, 0.11, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.6 })
+    );
+    ecoRing.rotation.x = Math.PI / 2;
+    ecoRing.position.set(sx, sy, sz);
+    sustainabilityGroup.add(ecoRing);
+  });
+  sustainabilityGroup.visible = false; // Enabled when user toggles Sustainability Info layer
+
+  // =========================================================================
+  // 9. WATER INFRASTRUCTURE LAYER (FILTRATION HUB, TANKS & DYNAMIC PIPELINES)
   // =========================================================================
   const plantGroup = new THREE.Group();
   plantGroup.position.set(1.5, 0, -24.8);
@@ -840,23 +926,10 @@ export function buildCampusDigitalTwinScene(
   );
   plantBeacon.position.set(2.2, 2.95, 0.2);
   plantGroup.add(plantBeacon);
-  scene.add(plantGroup);
+  waterGroup.add(plantGroup);
 
-  // =========================================================================
-  // 9. OVERHEAD + UNDERGROUND WATER TANKS & BUILDING DISTRIBUTION PIPELINES
-  // =========================================================================
   const tankVisuals: Record<string, TankVisualHandle> = {};
-  const pipelineGroup = new THREE.Group();
   const pipeParticles: PipeParticle[] = [];
-  const pipeMat = new THREE.MeshPhysicalMaterial({
-    color: 0x38bdf8,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.25,
-    transparent: true,
-    opacity: 0.65,
-    roughness: 0.15,
-    metalness: 0.2,
-  });
 
   tanks.forEach((tank) => {
     const slot = TANK_CAMPUS_COORDS[tank.id] ?? { x: tank.x, y: 0, z: tank.z, scale: 1.0 };
@@ -869,7 +942,6 @@ export function buildCampusDigitalTwinScene(
     let tankR = 1.52 * s;
 
     if (slot.underground) {
-      // Cutaway Underground Sump Vault with translucent inspection skylight & surface booster manifold
       tankBaseY = 0.06;
       tankH = 2.0 * s;
       tankR = 1.85 * s;
@@ -884,7 +956,6 @@ export function buildCampusDigitalTwinScene(
       grp.add(vaultRim);
       clickableMeshes.push(vaultRim);
 
-      // Surface booster pump box next to underground hatch
       const booster = makeBox(1.1, 0.9, 0.9, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8 }), tankR + 0.75, 0.45, 0);
       booster.userData = { kind: "tank", id: tank.id };
       grp.add(booster);
@@ -986,38 +1057,44 @@ export function buildCampusDigitalTwinScene(
     grp.add(surface);
 
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry((slot.underground ? tankR + 0.45 : 2.15 * s), 0.08, 10, 36),
+      new THREE.TorusGeometry(slot.underground ? tankR + 0.45 : 2.15 * s, 0.08, 10, 36),
       new THREE.MeshBasicMaterial({ color: 0x22d3ee })
     );
     ring.rotation.x = Math.PI / 2;
     ring.position.y = slot.underground ? 0.22 : 0.34;
     grp.add(ring);
 
+    // Floating Emergency Beacon in alertsGroup above tank
+    const alertBeacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    alertBeacon.position.set(slot.x, slot.y + tankBaseY + tankH + 1.15, slot.z);
+    alertsGroup.add(alertBeacon);
+
     const leakParticles: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
-      const drop = new THREE.Mesh(
-        new THREE.SphereGeometry(0.11, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
-      );
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
       drop.visible = false;
       grp.add(drop);
       leakParticles.push(drop);
     }
 
     clickableMeshes.push(shell, water, topCap);
-    scene.add(grp);
-    tankVisuals[tank.id] = {
-      water,
-      surface,
-      mat: waterMat,
-      ring,
-      leakParticles,
-      baseY: tankBaseY + 0.04,
-      maxWaterH,
-      radius: tankR,
-    };
+    waterGroup.add(grp);
 
-    // Main supply pipe from Water Filtration Hub -> Tank
+    // Dedicated per-tank pipe material so suspected leak highlights pipeline in glowing RED
+    const tankPipeMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.25,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.15,
+      metalness: 0.2,
+    });
+    const tankPipes: THREE.Mesh[] = [];
+
     const start = new THREE.Vector3(1.5, 0.45, -24.8);
     const mid1 = new THREE.Vector3(slot.x, 0.45, -24.8);
     const mid2 = new THREE.Vector3(slot.x, 0.45, slot.z);
@@ -1030,53 +1107,79 @@ export function buildCampusDigitalTwinScene(
       const b = waypoints[wi + 1];
       const len = a.distanceTo(b);
       if (len < 0.05) continue;
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 10), pipeMat);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 10), tankPipeMat);
       pipe.position.copy(a).lerp(b, 0.5);
       pipe.lookAt(b);
       pipe.rotateX(Math.PI / 2);
       pipelineGroup.add(pipe);
+      tankPipes.push(pipe);
+    }
+
+    // Mid-pipeline leak spray point for Water Leak Detective 3D visualization
+    const pipeLeakPos = mid1.clone().lerp(mid2, 0.55);
+    const pipeLeakDrops: THREE.Mesh[] = [];
+    for (let li = 0; li < 7; li++) {
+      const drop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      drop.visible = false;
+      pipelineGroup.add(drop);
+      pipeLeakDrops.push(drop);
     }
 
     for (let p = 0; p < 5; p++) {
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 10, 10),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-      );
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
       pipelineGroup.add(dot);
       pipeParticles.push({ mesh: dot, points: waypoints, tankId: tank.id, offset: p / 5 });
     }
+
+    tankVisuals[tank.id] = {
+      water,
+      surface,
+      mat: waterMat,
+      ring,
+      alertBeacon,
+      leakParticles,
+      pipes: tankPipes,
+      pipeMat: tankPipeMat,
+      pipeLeakDrops,
+      pipeLeakPos,
+      baseY: tankBaseY + 0.04,
+      maxWaterH,
+      radius: tankR,
+    };
   });
 
-  // Branch building distribution lines from tanks into SVCE buildings
+  // Branch building distribution pipes (also turn red if source tank leaks)
   const buildingBranches: Array<{ tankId: string; points: THREE.Vector3[] }> = [
     { tankId: "TANK-01", points: [new THREE.Vector3(-11.5, 4.9, -14.0), new THREE.Vector3(-18.0, 2.6, -14.0)] },
+    { tankId: "TANK-01", points: [new THREE.Vector3(-11.5, 4.9, -14.0), new THREE.Vector3(-18.0, 4.0, -27.5)] },
     { tankId: "TANK-02", points: [new THREE.Vector3(10.8, 4.2, -3.2), new THREE.Vector3(6.5, 2.2, 0.0)] },
     { tankId: "TANK-02", points: [new THREE.Vector3(10.8, 4.2, -3.2), new THREE.Vector3(16.0, 2.0, -5.0)] },
     { tankId: "TANK-03", points: [new THREE.Vector3(25.5, 0.45, 11.5), new THREE.Vector3(14.5, 0.45, 16.5)] },
     { tankId: "TANK-04", points: [new THREE.Vector3(-22.5, 0.45, 6.0), new THREE.Vector3(-15.5, 0.45, 3.0)] },
   ];
   buildingBranches.forEach((br) => {
+    const vis = tankVisuals[br.tankId];
+    const mat = vis ? vis.pipeMat : new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
     const a = br.points[0];
     const b = br.points[1];
     const len = a.distanceTo(b);
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, len, 8), pipeMat);
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, len, 8), mat);
     pipe.position.copy(a).lerp(b, 0.5);
     pipe.lookAt(b);
     pipe.rotateX(Math.PI / 2);
     pipelineGroup.add(pipe);
     for (let p = 0; p < 3; p++) {
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0x67e8f9 })
-      );
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
       pipelineGroup.add(dot);
       pipeParticles.push({ mesh: dot, points: br.points, tankId: br.tankId, offset: p / 3 });
     }
   });
-  scene.add(pipelineGroup);
 
   // =========================================================================
-  // 10. SMART WASTE MANAGEMENT YARD, CATEGORIZED BINS, AI ROUTE & EV FLEET
+  // 10. WASTE MANAGEMENT LAYER (MRF YARD, DUSTBINS, ROUTE & EV FLEET)
   // =========================================================================
   const mrfGroup = new THREE.Group();
   mrfGroup.position.set(27.0, 0, -14.5);
@@ -1087,7 +1190,7 @@ export function buildCampusDigitalTwinScene(
     );
   });
   mrfGroup.add(makeBox(5.8, 0.18, 4.4, new THREE.MeshStandardMaterial({ color: 0x065f46 }), 0, 2.35, 0));
-  scene.add(mrfGroup);
+  wasteGroup.add(mrfGroup);
 
   const binVisuals: Record<string, BinVisualHandle> = {};
   bins.forEach((bin) => {
@@ -1103,7 +1206,6 @@ export function buildCampusDigitalTwinScene(
     pad.userData = { kind: "bin", id: bin.id };
     grp.add(pad);
 
-    // Category color collar ring (General / Dry / Wet / Recyclable)
     const catCol = WASTE_TYPE_RING_COLOR[bin.waste_type] ?? 0x10b981;
     const catRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.95, 0.06, 8, 24),
@@ -1153,20 +1255,25 @@ export function buildCampusDigitalTwinScene(
     lid.userData = { kind: "bin", id: bin.id };
     grp.add(lid);
 
-    const beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x34d399 })
-    );
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
     beacon.position.y = baseLidY + 0.45;
     beacon.userData = { kind: "bin", id: bin.id };
     grp.add(beacon);
 
+    const alertHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.35, 0.09, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    alertHalo.rotation.x = Math.PI / 2;
+    alertHalo.position.set(pos.x, 0.24, pos.z);
+    alertsGroup.add(alertHalo);
+
     clickableMeshes.push(pad, outerShell, fillMesh, lid, beacon);
-    scene.add(grp);
-    binVisuals[bin.id] = { fillMesh, mat: fillMat, beacon, lid, maxFillH, baseLidY };
+    wasteGroup.add(grp);
+    binVisuals[bin.id] = { fillMesh, mat: fillMat, beacon, alertHalo, lid, maxFillH, baseLidY };
   });
 
-  // AI-Suggested Waste Collection Route Overlay (Recovery Yard -> Priority Bins -> Yard)
+  // Suggested Collection Route Tube
   const routeGroup = new THREE.Group();
   const priorityBins = [...bins]
     .filter((b) => b.fill_percentage >= 65 || b.is_overflowing)
@@ -1181,17 +1288,13 @@ export function buildCampusDigitalTwinScene(
     curvePts.push(new THREE.Vector3(27.0, 0.65, -14.5));
     const curve = new THREE.CatmullRomCurve3(curvePts, false, "catmullrom", 0.2);
     const routeGeo = new THREE.TubeGeometry(curve, 64, 0.14, 8, false);
-    const routeMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399,
-      transparent: true,
-      opacity: 0.78,
-    });
+    const routeMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.78 });
     routeGroup.add(new THREE.Mesh(routeGeo, routeMat));
     disposables.push(routeGeo, routeMat);
   }
-  scene.add(routeGroup);
+  wasteGroup.add(routeGroup);
 
-  // EV Waste Collection Vehicles patrolling campus road
+  // EV Waste Collection Vehicles
   const truckGroup = new THREE.Group();
   const trucks: Array<{ mesh: THREE.Group; speed: number; phase: number }> = [];
   [
@@ -1228,13 +1331,37 @@ export function buildCampusDigitalTwinScene(
     truckGroup.add(truck);
     trucks.push({ mesh: truck, speed: cfg.speed, phase: cfg.phase });
   });
-  scene.add(truckGroup);
+  wasteGroup.add(truckGroup);
+
+  // =========================================================================
+  // 11. 3D WEATHER / RAINFALL ANIMATION LAYER
+  // =========================================================================
+  const rainDrops: Array<{ mesh: THREE.Mesh; speed: number; x: number; z: number }> = [];
+  const rainMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.7 });
+  const rainGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.15, 4);
+  for (let i = 0; i < 140; i++) {
+    const rx = (Math.random() - 0.5) * 76;
+    const rz = (Math.random() - 0.5) * 60;
+    const drop = new THREE.Mesh(rainGeo, rainMat);
+    drop.position.set(rx, Math.random() * 26 + 2, rz);
+    rainGroup.add(drop);
+    rainDrops.push({ mesh: drop, speed: 18 + Math.random() * 10, x: rx, z: rz });
+  }
+  rainGroup.visible = false;
+  disposables.push(rainGeo, rainMat);
 
   return {
     clickableMeshes,
     tankVisuals,
     binVisuals,
+    buildingsGroup,
+    waterGroup,
     pipelineGroup,
+    wasteGroup,
+    alertsGroup,
+    rainGroup,
+    rainDrops,
+    sustainabilityGroup,
     pipeParticles,
     routeGroup,
     truckGroup,

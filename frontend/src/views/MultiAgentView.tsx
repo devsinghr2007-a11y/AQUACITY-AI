@@ -80,13 +80,13 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
         </span>
       </div>
 
-      {/* 7-Agent Pipeline Flow */}
+      {/* 7-Agent Animated Collaboration Network */}
       <div className="glass-panel rounded-2xl p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-purple-300" />
             <h3 className="font-display text-base font-semibold text-white">
-              Structured 7-Agent State Graph ({latest?.run_id || "—"})
+              Animated 7-Agent Communication Network ({latest?.run_id || "—"})
             </h3>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -97,6 +97,24 @@ export const MultiAgentView: React.FC<MultiAgentViewProps> = ({
               Anomalies: {latest?.anomalies_detected ?? 0}
             </span>
           </div>
+        </div>
+
+        {/* Live Animated Pipeline Connectors */}
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-cyan-500/20 bg-slate-950/60 p-3">
+          {(latest?.messages || []).map((msg, idx) => (
+            <React.Fragment key={msg.agent}>
+              <div className="flex items-center gap-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                <span className="font-semibold text-white">{msg.agent.replace("Agent", "")}</span>
+              </div>
+              {idx < (latest?.messages.length ?? 0) - 1 && (
+                <div className="flex items-center gap-0.5 text-cyan-400">
+                  <span className="h-0.5 w-3 animate-pulse bg-cyan-400" />
+                  <ArrowRight className="h-3 w-3" />
+                </div>
+              )}
+            </React.Fragment>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">

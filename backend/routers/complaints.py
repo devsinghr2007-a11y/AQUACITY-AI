@@ -64,6 +64,8 @@ def _serialize(c: CitizenComplaint) -> dict:
         "description": c.description,
         "priority": c.priority or "MEDIUM",
         "ai_recommendation": c.ai_recommendation,
+        "qr_location_code": c.qr_location_code,
+        "assigned_team": c.assigned_team,
         "photo_url": c.photo_url,
         "status": c.status,
         "data_source": c.data_source,
@@ -92,6 +94,7 @@ async def submit_complaint(
     zone: str = Form(...),
     description: str = Form(...),
     priority: str = Form(default="MEDIUM"),
+    qr_location_code: str | None = Form(default=None),
     photo: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
 ):
@@ -112,6 +115,11 @@ async def submit_complaint(
 
     tracking_code = f"AC-2026-{uuid.uuid4().hex[:4].upper()}"
     ai_rec = _triage_complaint_with_ai(db, category, zone, clean_priority)
+    default_team = (
+        "SVCE Plumbing Rapid Response"
+        if category in ("WATER_LEAKAGE", "WATER_WASTAGE", "WATER_SHORTAGE", "EMPTY_WATER_TANK")
+        else "SVCE EV Sanitation Crew"
+    )
 
     complaint = CitizenComplaint(
         tracking_code=tracking_code,
@@ -123,6 +131,8 @@ async def submit_complaint(
         description=description,
         priority=clean_priority,
         ai_recommendation=ai_rec,
+        qr_location_code=qr_location_code,
+        assigned_team=default_team,
         photo_url=photo_url,
         status="SUBMITTED",
         data_source="CITIZEN_REPORT_UNVERIFIED",
@@ -154,8 +164,10 @@ async def verify_complaint(complaint_id: int, payload: ComplaintVerifyRequest, d
     complaint.status = payload.status
     complaint.verified_by = payload.verified_by
     complaint.admin_notes = payload.admin_notes
+    if payload.assigned_team:
+        complaint.assigned_team = payload.assigned_team
     complaint.updated_at = datetime.now(timezone.utc)
-    if payload.status in ("VERIFIED", "DISPATCHED", "RESOLVED"):
+    if payload.status in ("VERIFIED", "ASSIGNED", "IN_PROGRESS", "DISPATCHED", "RESOLVED"):
         complaint.data_source = "VERIFIED_HUMAN_REPORT"
 
     db.commit()

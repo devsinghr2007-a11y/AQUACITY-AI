@@ -97,9 +97,10 @@ class ChatRequest(BaseModel):
 
 
 class ComplaintVerifyRequest(BaseModel):
-    status: Literal["UNDER_REVIEW", "VERIFIED", "DISPATCHED", "RESOLVED", "REJECTED"]
+    status: Literal["UNDER_REVIEW", "UNDER_VERIFICATION", "ASSIGNED", "IN_PROGRESS", "VERIFIED", "DISPATCHED", "RESOLVED", "REJECTED"]
     verified_by: str = "Admin Inspector"
     admin_notes: str = ""
+    assigned_team: str | None = None
 
 
 class AgentRunRequest(BaseModel):

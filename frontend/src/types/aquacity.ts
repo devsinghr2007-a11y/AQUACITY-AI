@@ -3,9 +3,16 @@ export type ViewKey =
   | "digital-twin"
   | "tank-simulator"
   | "waste-management"
+  | "rainwater"
+  | "ai-predictions"
+  | "what-if"
   | "multi-agent"
-  | "chatbot"
+  | "emergency-map"
   | "citizen-portal"
+  | "sustainability"
+  | "reports"
+  | "settings"
+  | "chatbot"
   | "alerts"
   | "analytics";
 
@@ -188,6 +195,8 @@ export interface CitizenComplaint {
   description: string;
   priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   ai_recommendation?: string | null;
+  qr_location_code?: string | null;
+  assigned_team?: string | null;
   photo_url: string | null;
   status: string;
   data_source: string;
