@@ -33,49 +33,46 @@ export const LoginStatsView: React.FC<LoginStatsViewProps> = ({ health }) => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            User Logins &amp; Occupations
+            Logins
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            See who logged in and their campus occupation.
-          </p>
         </div>
         <button
           onClick={loadStats}
           className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/40"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Sessions
+          Refresh
         </button>
       </div>
 
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="glass-panel rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-400">Total Login Sessions</p>
+          <p className="text-xs font-medium text-slate-400">Sessions</p>
           <p className="mt-2 font-mono text-3xl font-bold text-white">{stats?.total_logins ?? 0}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-cyan-300">
-            <Users className="h-3.5 w-3.5" /> Across all campus portals
+            <Users className="h-3.5 w-3.5" /> Active
           </p>
         </div>
         <div className="glass-panel rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-400">Unique Users Logged In</p>
+          <p className="text-xs font-medium text-slate-400">Unique</p>
           <p className="mt-2 font-mono text-3xl font-bold text-emerald-300">{stats?.unique_users_logged_in ?? 0}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
-            <UserCheck className="h-3.5 w-3.5 text-emerald-400" /> Distinct verified emails
+            <UserCheck className="h-3.5 w-3.5 text-emerald-400" /> Verified
           </p>
         </div>
         <div className="glass-panel rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-400">Registered Accounts</p>
+          <p className="text-xs font-medium text-slate-400">Accounts</p>
           <p className="mt-2 font-mono text-3xl font-bold text-sky-300">{stats?.total_registered_accounts ?? 0}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
             <Briefcase className="h-3.5 w-3.5 text-sky-400" />
-            {(stats?.occupation_breakdown || []).length} occupation categories
+            {(stats?.occupation_breakdown || []).length} Roles
           </p>
         </div>
         <div className="glass-panel rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-400">MongoDB Compass Sync</p>
+          <p className="text-xs font-medium text-slate-400">MongoDB</p>
           <p className="mt-2 font-mono text-xl font-bold text-emerald-300">
-            {mongoInfo?.connected ? "CONNECTED" : "STANDBY"}
+            {mongoInfo?.connected ? "Live" : "Standby"}
           </p>
           <p className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
             <Database className="h-3.5 w-3.5 text-emerald-400" />

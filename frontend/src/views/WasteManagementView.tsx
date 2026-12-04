@@ -110,11 +110,8 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            Waste Bins &amp; Overflow Priority
+            Waste
           </h2>
-          <p className="text-sm text-slate-400">
-            Track bin fill levels, overflow urgency, and pickup routes.
-          </p>
         </div>
         <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
       </div>
@@ -125,14 +122,11 @@ export const WasteManagementView: React.FC<WasteManagementViewProps> = ({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-white">
-                Overflow Risk &amp; Pickup Order
+                Overflow
               </h3>
-              <p className="text-xs text-slate-400">
-                Bins sorted by hours left before overflow.
-              </p>
             </div>
             <span className="rounded-full bg-rose-500/20 px-3 py-1 font-mono text-xs font-bold text-rose-200">
-              {overflowPred.imminent_count} Imminent / High Urgency
+              {overflowPred.imminent_count} Urgent
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3 text-xs">

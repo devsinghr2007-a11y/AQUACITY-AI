@@ -79,10 +79,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-2xl font-bold text-white">Account &amp; Settings</h2>
-        <p className="mt-1 text-sm text-slate-400">
-          Manage your profile, Gmail OTP settings, and database sync.
-        </p>
+        <h2 className="font-display text-2xl font-bold text-white">Settings</h2>
       </div>
 
       {statusMsg && (
@@ -95,7 +92,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-panel space-y-4 rounded-2xl p-6 lg:col-span-6">
           <div className="flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-sky-400" />
-            <h3 className="font-display text-base font-bold text-white">Verified Profile</h3>
+            <h3 className="font-display text-base font-bold text-white">Profile</h3>
           </div>
 
           {currentUser && (

@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Activity,
   BarChart3,
   Bell,
   Bot,
@@ -17,7 +16,6 @@ import {
   MessageSquareText,
   Recycle,
   Settings,
-  ShieldCheck,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -42,56 +40,56 @@ const ADMIN_GROUPS: Array<{
   }>;
 }> = [
   {
-    title: "Campus Twin & Spaces",
+    title: "Campus",
     items: [
       { key: "dashboard", label: "Overview", icon: LayoutDashboard },
-      { key: "digital-twin", label: "3D Campus Twin", icon: Box },
-      { key: "campus-resources", label: "Rooms, Waste & Realloc", icon: CalendarClock },
+      { key: "digital-twin", label: "3D", icon: Box },
+      { key: "campus-resources", label: "Rooms", icon: CalendarClock },
     ],
   },
   {
-    title: "Water & Waste Intel",
+    title: "Utilities",
     items: [
-      { key: "tank-simulator", label: "Water, Depletion & Equity", icon: Droplets },
-      { key: "waste-management", label: "Waste & Overflow Risk", icon: Recycle },
-      { key: "emergency-map", label: "Emergency Map", icon: Map },
-      { key: "alerts", label: "Alerts & Worker Dispatch", icon: Bell },
+      { key: "tank-simulator", label: "Water", icon: Droplets },
+      { key: "waste-management", label: "Waste", icon: Recycle },
+      { key: "emergency-map", label: "Map", icon: Map },
+      { key: "alerts", label: "Alerts", icon: Bell },
     ],
   },
   {
-    title: "AI & Operations",
+    title: "AI",
     items: [
-      { key: "multi-agent", label: "7-Agent Command", icon: Bot },
-      { key: "ai-predictions", label: "Demand Predictions", icon: BrainCircuit },
-      { key: "what-if", label: "What-If Scenarios", icon: FlaskConical },
-      { key: "chatbot", label: "AQUA ASSIST", icon: MessageSquareText },
+      { key: "multi-agent", label: "Agents", icon: Bot },
+      { key: "ai-predictions", label: "Forecast", icon: BrainCircuit },
+      { key: "what-if", label: "Scenarios", icon: FlaskConical },
+      { key: "chatbot", label: "Chat", icon: MessageSquareText },
     ],
   },
   {
-    title: "Governance & Telemetry",
+    title: "Admin",
     items: [
-      { key: "login-stats", label: "Logins & Occupations", icon: UserCheck },
-      { key: "citizen-portal", label: "Complaints Queue", icon: Users },
-      { key: "sustainability", label: "Sustainability & ROI", icon: Leaf },
-      { key: "analytics", label: "Analytics", icon: BarChart3 },
-      { key: "reports", label: "PDF Reports", icon: FileText },
-      { key: "settings", label: "System Settings", icon: Settings },
+      { key: "login-stats", label: "Logins", icon: UserCheck },
+      { key: "citizen-portal", label: "Complaints", icon: Users },
+      { key: "sustainability", label: "Eco", icon: Leaf },
+      { key: "analytics", label: "Charts", icon: BarChart3 },
+      { key: "reports", label: "Reports", icon: FileText },
+      { key: "settings", label: "Settings", icon: Settings },
     ],
   },
 ];
 
 const STAFF_ITEMS = [
-  { key: "campus-resources" as ViewKey, label: "Rooms, Waste & Realloc", icon: CalendarClock },
-  { key: "digital-twin" as ViewKey, label: "3D Campus Blocks", icon: Box },
+  { key: "campus-resources" as ViewKey, label: "Rooms", icon: CalendarClock },
+  { key: "digital-twin" as ViewKey, label: "3D", icon: Box },
 ];
 
 const STUDENT_ITEMS = [
-  { key: "citizen-portal" as ViewKey, label: "Garbage & Dust Reports", icon: Users },
+  { key: "citizen-portal" as ViewKey, label: "Complaints", icon: Users },
 ];
 
 const WORKER_ITEMS = [
-  { key: "worker-portal" as ViewKey, label: "Dispatch Tasks & 3D Map", icon: HardHat },
-  { key: "settings" as ViewKey, label: "Verified Occupation Info", icon: Settings },
+  { key: "worker-portal" as ViewKey, label: "Tasks", icon: HardHat },
+  { key: "settings" as ViewKey, label: "Profile", icon: Settings },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -107,29 +105,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const totalAlertBadge = criticalAlerts + pendingDispatches;
 
   return (
-    <aside className="glass-panel flex h-full w-64 shrink-0 flex-col justify-between overflow-y-auto rounded-2xl p-4">
+    <aside className="glass-panel flex h-full w-56 shrink-0 flex-col justify-between overflow-y-auto rounded-2xl p-4">
       <div>
-        {/* Clean Brand Header */}
-        <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 border border-sky-400/30">
-            <Droplets className="h-5 w-5 text-sky-400" />
+        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3.5">
+          <div className="theme-active flex h-9 w-9 items-center justify-center rounded-xl border">
+            <Droplets className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-display text-base font-bold text-white">
-              AQUACITY <span className="text-sky-400">AI</span>
-            </h1>
+            <h1 className="font-display text-base font-bold text-white">AQUACITY</h1>
             <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-              {role === "ADMIN" ? "SVCE Admin Website" : `SVCE ${role || "Campus"} Portal`}
+              {role || "SVCE"}
             </p>
           </div>
         </div>
 
-        {/* Navigation Groups */}
         {role === "ADMIN" ? (
           <div className="mt-4 space-y-4">
             {ADMIN_GROUPS.map((grp) => (
               <div key={grp.title}>
-                <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="mb-1 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   {grp.title}
                 </p>
                 <div className="space-y-0.5">
@@ -140,15 +134,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <button
                         key={item.key}
                         onClick={() => onSelect(item.key)}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
+                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-medium transition ${
                           active
-                            ? "bg-sky-500/15 text-sky-200 border border-sky-400/30"
-                            : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-100 border border-transparent"
+                            ? "theme-active"
+                            : "border-transparent text-slate-400 hover:bg-slate-800/60 hover:text-slate-100"
                         }`}
                       >
-                        <span className="flex items-center gap-2.5 truncate">
-                          <Icon className={`h-4 w-4 shrink-0 ${active ? "text-sky-400" : "text-slate-500"}`} />
-                          <span className="truncate">{item.label}</span>
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {item.label}
                         </span>
                         {item.key === "alerts" && totalAlertBadge > 0 && (
                           <span className="rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-300">
@@ -176,14 +170,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   key={item.key}
                   onClick={() => onSelect(item.key)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
-                    active
-                      ? "bg-sky-500/15 text-sky-200 border border-sky-400/30"
-                      : "text-slate-400 hover:bg-slate-800/60 hover:text-white border border-transparent"
+                  className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-medium transition ${
+                    active ? "theme-active" : "border-transparent text-slate-400 hover:bg-slate-800/60 hover:text-white"
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 ${active ? "text-sky-400" : "text-slate-500"}`} />
+                    <Icon className="h-4 w-4" />
                     {item.label}
                   </span>
                   {item.key === "worker-portal" && workerTaskCount > 0 && (
@@ -196,26 +188,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </div>
         )}
-      </div>
-
-      {/* Footer Guard Badge */}
-      <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Verified Campus Platform
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-            MongoDB Compass &amp; Multi-Agent telemetry active.
-          </p>
-        </div>
-        <div className="flex items-center justify-between px-1 text-[10px] text-slate-500">
-          <span className="flex items-center gap-1">
-            <Activity className="h-3 w-3 text-sky-400" />
-            {currentUser?.occupation_type || currentUser?.role || "SESSION"}
-          </span>
-          <span className="font-mono text-emerald-400">LIVE</span>
-        </div>
       </div>
     </aside>
   );

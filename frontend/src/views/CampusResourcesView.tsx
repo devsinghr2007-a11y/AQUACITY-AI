@@ -177,11 +177,8 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold text-white">
-            Classrooms, Labs &amp; Equipment
+            Rooms
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Book rooms, spot unused slots, and swap rooms easily.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -193,9 +190,9 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
           />
           <div className="flex rounded-xl border border-slate-700/80 bg-slate-900/70 p-1 text-xs">
             {[
-              { id: "book" as const, label: "Book & Timetable" },
-              { id: "waste" as const, label: `Waste Detection (${wasteDetections.length})` },
-              { id: "reallocate" as const, label: "Intelligent Reallocation" },
+              { id: "book" as const, label: "Book" },
+              { id: "waste" as const, label: `Waste (${wasteDetections.length})` },
+              { id: "reallocate" as const, label: "Swaps" },
             ].map((t) => (
               <button
                 key={t.id}
@@ -214,19 +211,19 @@ export const CampusResourcesView: React.FC<CampusResourcesViewProps> = ({
       {/* Uncongested KPI Row */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <div className="glass-panel rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Total Rooms &amp; Gear</p>
+          <p className="text-xs text-slate-400">Total</p>
           <p className="mt-1 font-mono text-2xl font-bold text-white">{summary?.total_resources ?? resources.length}</p>
         </div>
         <div className="glass-panel rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Available Now</p>
+          <p className="text-xs text-slate-400">Free</p>
           <p className="mt-1 font-mono text-2xl font-bold text-emerald-300">{summary?.available_now ?? 0}</p>
         </div>
         <div className="glass-panel rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Avg Utilization</p>
+          <p className="text-xs text-slate-400">Usage</p>
           <p className="mt-1 font-mono text-2xl font-bold text-sky-300">{summary?.avg_utilization_pct ?? 0}%</p>
         </div>
         <div className="glass-panel rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Waste Signals Found</p>
+          <p className="text-xs text-slate-400">Waste</p>
           <p className="mt-1 font-mono text-2xl font-bold text-amber-300">{summary?.waste_issues_count ?? wasteDetections.length}</p>
         </div>
         <div className="glass-panel rounded-2xl p-4">

@@ -5,6 +5,7 @@ import { NotificationCenter } from "./components/NotificationCenter";
 import { PortalLandingView } from "./components/PortalLandingView";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
+import type { AccentColor } from "./components/ThemePicker";
 import type {
   AgentExecution,
   AlertItem,
@@ -68,6 +69,18 @@ export function App() {
     }
   });
 
+  const [accent, setAccent] = useState<AccentColor>(() => {
+    try {
+      const saved = localStorage.getItem("svce_aquacity_accent");
+      if (saved === "ocean" || saved === "emerald" || saved === "violet" || saved === "rose" || saved === "amber" || saved === "slate") {
+        return saved;
+      }
+      return "ocean";
+    } catch {
+      return "ocean";
+    }
+  });
+
   useEffect(() => {
     document.documentElement.classList.toggle("light", theme === "light");
     try {
@@ -76,6 +89,15 @@ export function App() {
       // ignore storage failure
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-accent", accent);
+    try {
+      localStorage.setItem("svce_aquacity_accent", accent);
+    } catch {
+      // ignore storage failure
+    }
+  }, [accent]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
@@ -384,10 +406,10 @@ export function App() {
   // /admin -> Dedicated Admin Login Gate & Admin Command Platform
   // /      -> Dedicated Staff / Worker / Student Campus Portal (No Switch Role!)
   if (isAdminSite && (!currentUser || currentUser.role !== "ADMIN")) {
-    return <AdminLoginGate theme={theme} onToggleTheme={toggleTheme} onAuthenticated={handleAuthChange} />;
+    return <AdminLoginGate theme={theme} accent={accent} onToggleTheme={toggleTheme} onSelectAccent={setAccent} onAuthenticated={handleAuthChange} />;
   }
   if (!isAdminSite && !currentUser) {
-    return <PortalLandingView theme={theme} onToggleTheme={toggleTheme} onAuthenticated={handleAuthChange} />;
+    return <PortalLandingView theme={theme} accent={accent} onToggleTheme={toggleTheme} onSelectAccent={setAccent} onAuthenticated={handleAuthChange} />;
   }
 
   const pendingDispatchCount = workNotifications.filter((w) => w.approval_status === "PENDING_ADMIN_APPROVAL").length;
@@ -457,7 +479,9 @@ export function App() {
               currentUser={currentUser}
               isAdminSite={isAdminSite}
               theme={theme}
+              accent={accent}
               onToggleTheme={toggleTheme}
+              onSelectAccent={setAccent}
               onLogout={() => handleAuthChange(null)}
               onToggleNotifications={() => setDrawerOpen(true)}
               onToggleSimulation={handleToggleSimulation}

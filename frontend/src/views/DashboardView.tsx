@@ -99,18 +99,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <ProvenanceBadge source="VIRTUAL_IOT_SIMULATOR" />
               <span className="rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] text-sky-200">
-                SVCE BENGALURU · VIDYANAGAR CAMPUS TWIN
+                SVCE
               </span>
               <span className="rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] text-emerald-200">
-                SUSTAINABILITY {sustainabilityScore}/100
+                Eco {sustainabilityScore}/100
               </span>
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-white md:text-3xl">
-              SVCE Campus Control Centre
+              Overview
             </h2>
-            <p className="mt-1 max-w-2xl text-sm text-slate-400">
-              Monitor SVCE buildings, water levels, waste routes, and AI agents in 3D.
-            </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <button
@@ -118,7 +115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/20 px-4 py-2.5 text-xs font-semibold text-cyan-100 transition hover:bg-cyan-500/30"
             >
               <Box className="h-4 w-4" />
-              Fullscreen 3D Twin
+              3D
             </button>
             <button
               disabled={runningAgents}
@@ -126,7 +123,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex items-center gap-2 rounded-xl border border-purple-400/40 bg-purple-500/20 px-4 py-2.5 text-xs font-semibold text-purple-100 transition hover:bg-purple-500/30 disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
-              {runningAgents ? "Running 7 Agents..." : "Run 7 AI Agents Now"}
+              {runningAgents ? "Running..." : "Agents"}
             </button>
           </div>
         </div>

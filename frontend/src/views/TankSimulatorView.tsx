@@ -100,14 +100,14 @@ export const TankSimulatorView: React.FC<TankSimulatorViewProps> = ({
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-cyan-300" />
             <span>
-              <strong>Auto-Shutoff Protection Active:</strong> {tank.name} reached 100% capacity — inlet valve stopped automatically (0 L/min) and Admin has been notified to prevent overflow.
+              <strong>Shutoff:</strong> {tank.name} 100% — Stopped
             </span>
           </div>
           <button
             onClick={() => onSimulateAction(tank.id, "drain")}
             className="rounded-lg border border-cyan-300/40 bg-cyan-500/20 px-3 py-1 font-semibold text-white"
           >
-            Simulate Drawdown
+            Drain
           </button>
         </div>
       )}
